@@ -24,4 +24,20 @@ Kalo is an offline-first iPhone PWA calorie + weight tracker. **`PROJECT.md` is 
 
 ## Commands
 
-(Filled in by M0 once the scaffold exists.)
+- `npm run dev` — dev server at `http://localhost:5173/kalo/` (no service worker in dev).
+- `npm run build` — typecheck (`tsc --noEmit`) + production build into `dist/` (includes `sw.js` + manifest).
+- `npm run preview` — serve `dist/` at `http://localhost:4173/kalo/`; use this to test the PWA/offline behavior.
+- `npm run lint` — ESLint (zero warnings allowed) + `prettier --check`. `npm run format` fixes formatting.
+- `npm test` — Vitest, once (jsdom). `npm run test:watch` to watch. Tests live in `tests/`.
+- `npm run icons` — regenerate `public/favicon.svg` + `public/icons/*.png` from the design in `scripts/generate-icons.mjs` (commit the output).
+
+Deploy: pushing to `main` runs `.github/workflows/deploy.yml` (lint → test → build → GitHub Pages).
+
+## Code map (M0)
+
+- `src/app.tsx` — tab shell; maps hash routes to screens. `src/lib/router.ts` — hash router (`parseHash`, `href`, `navigate`, `useHashRoute`). Add new routes in `app.tsx`.
+- `src/lib/pwa.ts` — service worker registration (prompt mode: updates wait for the user). `subscribePwa`/`applyUpdate` are there for the M6 update toast.
+- `src/components/Screen.tsx` — standard screen layout (safe areas + large title). `TabBar.tsx`, `icons.tsx`.
+- `src/styles/tokens.css` — all colors/spacing as CSS variables, light + dark. If you change `--bg`, also change the `theme-color` metas in `index.html` and `BG_LIGHT` in `vite.config.ts`.
+- ESLint blocks importing `dexie` from `src/screens/`, `src/components/` and `src/app.tsx` (use `src/db/repo.ts`).
+- `.gitattributes` forces LF; Prettier matches (`endOfLine: lf`). Markdown files are excluded from Prettier.

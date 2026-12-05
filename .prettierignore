@@ -1,0 +1,6 @@
+dist
+dev-dist
+coverage
+package-lock.json
+# Hand-written docs; edited by every milestone session, so leave their formatting alone.
+*.md
