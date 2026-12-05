@@ -6,6 +6,9 @@ export const LIMITS = {
   caloriesMax: 10_000,
   goalMin: 500,
   goalMax: 10_000,
+  /** Body weight in lb (§6). */
+  weightMin: 50,
+  weightMax: 700,
 } as const;
 
 export type FieldResult = { ok: true; value: number } | { ok: false; error: string };
@@ -128,3 +131,41 @@ export function perServingError(perServing: number): string | null {
 
 /** Longest recipe note we store. */
 export const NOTES_MAX = 2000;
+
+// ---- weight ----
+
+/** Longest note on a weigh-in. */
+export const WEIGHT_NOTE_MAX = 120;
+
+/** Weights are stored to 0.1 lb (what bathroom scales show). */
+export function roundWeight(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
+export function isValidWeight(value: number): boolean {
+  return Number.isFinite(value) && value >= LIMITS.weightMin && value <= LIMITS.weightMax;
+}
+
+const WEIGHT_RANGE_MSG = 'Weight goes from 50 to 700 lb.';
+
+/** A weigh-in: required, 50–700 lb, rounded to 0.1. */
+export function checkWeight(raw: string): FieldResult {
+  const value = parseNumber(raw);
+  if (raw.trim() === '') return { ok: false, error: 'Enter your weight.' };
+  if (value === null) return { ok: false, error: 'Use numbers only, like 182.4.' };
+  const rounded = roundWeight(value);
+  if (!isValidWeight(rounded)) return { ok: false, error: WEIGHT_RANGE_MSG };
+  return { ok: true, value: rounded };
+}
+
+export type OptionalFieldResult = { ok: true; value: number | null } | { ok: false; error: string };
+
+/** The optional goal weight: blank clears it (null); otherwise the same rules as a weigh-in. */
+export function checkGoalWeight(raw: string): OptionalFieldResult {
+  if (raw.trim() === '') return { ok: true, value: null };
+  const value = parseNumber(raw);
+  if (value === null) return { ok: false, error: 'Use numbers only, like 170.' };
+  const rounded = roundWeight(value);
+  if (!isValidWeight(rounded)) return { ok: false, error: WEIGHT_RANGE_MSG };
+  return { ok: true, value: rounded };
+}

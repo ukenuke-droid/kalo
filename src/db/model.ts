@@ -73,9 +73,12 @@ export interface WeightEntry {
   id: string;
   /** Local day; one entry per date (upsert). */
   date: DateKey;
+  /** Pounds, rounded to 0.1. */
   weightLb: number;
   note?: string;
   createdAt: string;
+  /** Last change (M5; not in the original §4 model, so optional). Not indexed. */
+  updatedAt?: string;
 }
 
 export interface Settings {

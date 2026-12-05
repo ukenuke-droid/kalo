@@ -13,9 +13,12 @@ import {
   isValidCalories,
   isValidGoal,
   isValidQuantity,
+  isValidWeight,
   NAME_MAX,
   NOTES_MAX,
+  roundWeight,
   SERVING_LABEL_MAX,
+  WEIGHT_NOTE_MAX,
 } from '../lib/validation';
 import {
   DEFAULT_SETTINGS,
@@ -27,6 +30,7 @@ import {
   type Recipe,
   type RecipeIngredient,
   type Settings,
+  type WeightEntry,
 } from './model';
 import { db } from './schema';
 
@@ -96,6 +100,9 @@ export async function saveSettings(patch: SettingsPatch = {}): Promise<Settings>
   if (patch.dailyCalorieGoal !== undefined && !isValidGoal(patch.dailyCalorieGoal)) {
     throw new RangeError(`Goal out of range: ${patch.dailyCalorieGoal}`);
   }
+  if (patch.goalWeightLb !== undefined && !isValidWeight(patch.goalWeightLb)) {
+    throw new RangeError(`Goal weight out of range: ${patch.goalWeightLb}`);
+  }
   return db.transaction('rw', db.settings, async () => {
     const current = await getSettings();
     const next: Settings = {
@@ -104,6 +111,8 @@ export async function saveSettings(patch: SettingsPatch = {}): Promise<Settings>
       id: 'singleton',
       schemaVersion: SCHEMA_VERSION,
     };
+    // `goalWeightLb: undefined` clears the goal weight.
+    if ('goalWeightLb' in patch && patch.goalWeightLb === undefined) delete next.goalWeightLb;
     await db.settings.put(next);
     return next;
   });
@@ -636,6 +645,138 @@ export async function logRecipe(recipeId: string, options: LogItemOptions): Prom
   });
 }
 
+// ---- weights ----
+//
+// One weigh-in per local day: `weights` has a unique `&date` index, so every write looks the date
+// up first and overwrites that row instead of adding a second one (which would throw).
+
+function cleanNote(note: string | undefined): string | undefined {
+  const trimmed = (note ?? '').trim().replace(/\s+/g, ' ');
+  return trimmed ? trimmed.slice(0, WEIGHT_NOTE_MAX) : undefined;
+}
+
+function assertWeight(entry: WeightEntry): void {
+  if (!isValidDateKey(entry.date)) throw new RangeError(`Invalid date: ${entry.date}`);
+  if (!isValidWeight(entry.weightLb))
+    throw new RangeError(`Weight out of range: ${entry.weightLb}`);
+}
+
+export interface WeightInput {
+  date: DateKey;
+  /** Pounds; rounded to 0.1 when stored. */
+  weightLb: number;
+  /** Present = set it (blank clears it). Absent = keep the day's existing note. */
+  note?: string;
+}
+
+export interface WeightSaveResult {
+  entry: WeightEntry;
+  /** The row this save overwrote (same date), for Undo. */
+  previous?: WeightEntry;
+}
+
+export async function getWeightForDate(date: DateKey): Promise<WeightEntry | undefined> {
+  return db.weights.where('date').equals(date).first();
+}
+
+/**
+ * Save the weigh-in for `input.date`: creates it, or overwrites that day's entry (same id and
+ * createdAt) if there is one. Returns the previous row so the caller can offer Undo.
+ */
+export async function upsertWeight(input: WeightInput): Promise<WeightSaveResult> {
+  return db.transaction('rw', db.weights, async () => {
+    const previous = await getWeightForDate(input.date);
+    const now = timestamp();
+    const entry: WeightEntry = previous
+      ? { ...previous, weightLb: roundWeight(input.weightLb), updatedAt: now }
+      : {
+          id: newId(),
+          date: input.date,
+          weightLb: roundWeight(input.weightLb),
+          createdAt: now,
+          updatedAt: now,
+        };
+    if ('note' in input) {
+      const note = cleanNote(input.note);
+      if (note) entry.note = note;
+      else delete entry.note;
+    }
+    assertWeight(entry);
+    await db.weights.put(entry);
+    return previous ? { entry, previous } : { entry };
+  });
+}
+
+/** Undo an upsertWeight: put the overwritten row back, or remove the new one. */
+export async function undoWeightSave({ entry, previous }: WeightSaveResult): Promise<void> {
+  await db.transaction('rw', db.weights, async () => {
+    if (previous) await db.weights.put(previous);
+    else await db.weights.delete(entry.id);
+  });
+}
+
+export type WeightPatch = Partial<Pick<WeightEntry, 'weightLb' | 'note'>>;
+
+/** Edit a weigh-in's weight and/or note (the date stays). `note: ''` or undefined clears it. */
+export async function updateWeight(id: string, patch: WeightPatch): Promise<WeightEntry> {
+  return db.transaction('rw', db.weights, async () => {
+    const current = await db.weights.get(id);
+    if (!current) throw new Error(`No weight entry ${id}`);
+    const next: WeightEntry = { ...current, updatedAt: timestamp() };
+    if (patch.weightLb !== undefined) next.weightLb = roundWeight(patch.weightLb);
+    if ('note' in patch) {
+      const note = cleanNote(patch.note);
+      if (note) next.note = note;
+      else delete next.note;
+    }
+    assertWeight(next);
+    await db.weights.put(next);
+    return next;
+  });
+}
+
+/** Hard-delete a weigh-in. Returns it so the caller can offer Undo (see restoreWeight). */
+export async function deleteWeight(id: string): Promise<WeightEntry | undefined> {
+  return db.transaction('rw', db.weights, async () => {
+    const entry = await db.weights.get(id);
+    if (entry) await db.weights.delete(id);
+    return entry;
+  });
+}
+
+/**
+ * Put a deleted weigh-in back exactly as it was. If that day has been weighed again since, the
+ * newer entry wins and this returns false (it never overwrites newer data).
+ */
+export async function restoreWeight(entry: WeightEntry): Promise<boolean> {
+  assertWeight(entry);
+  return db.transaction('rw', db.weights, async () => {
+    const sameDay = await getWeightForDate(entry.date);
+    if (sameDay && sameDay.id !== entry.id) return false;
+    await db.weights.put(entry);
+    return true;
+  });
+}
+
+/** Every weigh-in, oldest first. */
+export async function listWeights(): Promise<WeightEntry[]> {
+  return db.weights.orderBy('date').toArray();
+}
+
+/** Weigh-ins from `from` to `to` (inclusive), oldest first, from one `date`-index range query. */
+export async function listWeightsBetween(from: DateKey, to: DateKey): Promise<WeightEntry[]> {
+  if (!isValidDateKey(from) || !isValidDateKey(to)) {
+    throw new RangeError(`Invalid date range: ${from} – ${to}`);
+  }
+  if (from > to) return [];
+  return db.weights.where('date').between(from, to, true, true).toArray();
+}
+
+/** The most recent weigh-in by date, if any. */
+export async function getLatestWeight(): Promise<WeightEntry | undefined> {
+  return db.weights.orderBy('date').last();
+}
+
 // ---- everything ----
 
 /** Delete every row in every table (tests; M6 "replace all" restore). */
@@ -696,4 +837,9 @@ export function useRecipes(archived = false): Recipe[] | undefined {
 
 export function useLoggables(): Loggable[] | undefined {
   return useLive(listLoggables, []).data;
+}
+
+/** Every weigh-in, oldest first (live). */
+export function useWeights(): WeightEntry[] | undefined {
+  return useLive(listWeights, []).data;
 }

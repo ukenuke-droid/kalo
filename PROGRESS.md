@@ -9,7 +9,7 @@ Milestone status and running notes. Each milestone session updates its own secti
 | M2 — Saved foods + fast Add sheet | done (2026-12-05); phone check pending |
 | M3 — Recipes | done (2026-12-05); phone check pending |
 | M4 — History | done (2026-12-05); phone check pending |
-| M5 — Weight | not started |
+| M5 — Weight | done (2026-12-05); phone check pending |
 | M6 — Settings, backup, polish | not started |
 | M6b — Mascot | not started |
 | M7 — Barcode scanning (optional) | not planned — only if Lukas asks |
@@ -318,3 +318,66 @@ Milestone status and running notes. Each milestone session updates its own secti
 6. Weekly average: each week shows calories per logged day and how many days were logged; check one week by hand.
 7. Every day cell is easy to hit with a thumb; nothing is cut off at the sides.
 8. Dark mode: calendar, dots, legend and weekly list are readable.
+
+### M5 — Weight (done 2026-12-05)
+
+**Built:**
+- **Repo** (`src/db/repo.ts`), no schema change: `upsertWeight({date, weightLb, note?})` → `{entry, previous?}` looks the date up first (inside one transaction) and overwrites that day's row (same id + createdAt), so the unique `&date` index never throws; `undoWeightSave(result)` puts the overwritten row back or removes the new one. `getWeightForDate`, `updateWeight(id, {weightLb?, note?})` (date stays), `deleteWeight` → entry, `restoreWeight(entry)` → `false` (and changes nothing) if that day has been weighed again since, `listWeights()` (oldest first), `listWeightsBetween(from, to)` (one `date`-index range query), `getLatestWeight()`, hook `useWeights()`. Weights are refused outside 50–700 lb or with a bad date. Notes are trimmed, max 120 chars; `note` absent = keep the day's note, blank = clear it. `saveSettings` now validates `goalWeightLb` and `goalWeightLb: undefined` removes it.
+- `WeightEntry` gained an optional, non-indexed `updatedAt` (set on every write) — for M6's merge.
+- **Validation** (`src/lib/validation.ts`): `LIMITS.weightMin/Max`, `roundWeight` (0.1 lb), `isValidWeight`, `checkWeight` ("Enter your weight." / "Use numbers only, like 182.4." / "Weight goes from 50 to 700 lb."), `checkGoalWeight` (blank → `null` = no goal), `WEIGHT_NOTE_MAX`.
+- **`src/lib/trend.ts`**: `movingAverage(points)` → `{date, trendLb, count}` per weigh-in date (definition below). `TREND_WINDOW_DAYS = 7`.
+- **`src/lib/weight.ts`**: `WEIGHT_RANGES` (1M = 30 days, 3M = 91, 6M = 182, 1Y = 365, All), `rangeStart`, `inDateRange`, `weightStats` → `{current, hasTrend, change, changeFrom, toGoal}`, `formatWeight` ("182.4"), `weightInputText`, `formatChange` ("−1.2" / "+0.8" / "0.0"), `changeDirection`, `DIRECTION_ARROW` (↑ ↓ →).
+- **`src/lib/chartScale.ts`**: `linearScale`, `niceStep` (1/2/5 × 10ⁿ), `yAxis(values, minSpan = 4)` (padded, nice ticks), `goalInView`, `timeTicks(from, to)` (days counted back from today up to ~2 months, else calendar-aligned month starts; January shows the year; many years → every n-th year). `dates.ts` gained `formatMonthDay` ("Nov 8") and `formatShortMonth` ("Nov").
+- **`src/components/WeightChart.tsx`**: hand-rolled SVG (viewBox 340×200, scales to the card): horizontal gridlines with lb labels on the right, date labels along the bottom, **daily weigh-ins as small faint grey dots**, **the trend as a 3px accent line** ending in a bold dot, optional dashed **Goal** line. The trend point just before the range is included and clipped, so the line enters from the left edge. One `role="img"` with a summary label. With one weigh-in there's no line and the single dot is drawn larger in the accent color. A range with no weigh-ins says "No weigh-ins in the last month." calmly.
+- **Weight tab** (`src/screens/Weight.tsx`):
+  - **Weigh-in card**: big lb field prefilled with that day's weight, else the latest weigh-in; hint "Last weigh-in: 184.2 lb, Thu, Dec 3." or "Today is saved as 181.0 lb. Saving replaces it."; a day pill ("Today ⌄", native date input on top, max = today) to log a past day; "Add a note" reveals an optional note field (prefilled with the day's existing note); **Save** → toast "Saved 181.0 lb for Today · Undo". Untouched, the field shows the last weight, so **re-logging the same weight is 1 tap**. After saving, the form returns to today.
+  - **Chart card**: 1M / 3M / 6M / 1Y / All segmented control (default 3M), the chart, legend (7-day trend · Daily weigh-in).
+  - **Stats row** (3 tiles): **Trend** (current 7-day average; "As of Dec 3" if the last weigh-in isn't today; "Latest" with one weigh-in), **Change · 3M** ("↓ −2.6 lb", "Since Sep 5"; "—" / "Needs 2 weigh-ins"), **To goal** ("3.9 lb", "Goal 178.0 lb"; "At goal") or a **"Set a goal weight"** link to Settings when none is set.
+  - **Weigh-ins list**: newest first (date, note, weight), first 30 then "Show all N". Tap → **Edit weigh-in** sheet (`src/screens/EditWeightSheet.tsx`): full date, weight, note, Delete | Save. Delete → "Deleted 183.5 lb · Yesterday · Undo".
+  - Empty states: no weigh-ins → only the Weigh-in card and a "No weigh-ins yet" card; one weigh-in → single dot, "Latest", and "Your trend line starts with your second weigh-in."; no goal → the "Set a goal weight" tile.
+- **Settings**: the goal card now has **Daily calorie goal** and **Goal weight (optional)** (lb, blank = none, hint "Shown on the Weight chart. Leave blank for none.") with one Save.
+- Tests: 202 in total (+40). `tests/trend.test.ts`: moving average (empty, single, first days, 7-day window, missed days, restart after a gap, unsorted/duplicate input, DST + month edge), weight validation, range starts, inclusive filtering, stats (current trend, range change, distance to goal, too few weigh-ins, none, one), formatting, chart scaling (linear, nice steps, y axis, goal in view, day/month/year ticks). `tests/weightRepo.test.ts`: upsert per date incl. the unique index, notes, undo of a save, refusals, update, delete/restore incl. the newer-entry rule, ordering/range/latest, goal weight save/clear. `tests/weight.test.tsx`: empty state + first save with inline errors, **prefill + same-date overwrite + Undo**, logging a past day with a note, stats + range switch, **edit then delete + Undo**, Settings goal weight save/clear, chart rendering (dots, trend path, goal line, far goal note, empty range).
+
+**Decisions / deviations:**
+- **Trend definition (7-day moving average):** one trend point per weigh-in date; the trend on day D is the **plain mean of every weigh-in dated D-6 … D** (the trailing 7 *calendar* days). Missed days are just absent — nothing is filled in or interpolated, so the trend only ever averages real numbers. The first days (and the first days after a gap) average however many weigh-ins exist (1–7); after a gap of 7+ days the trend restarts from the new weigh-in instead of dragging old numbers along. Calendar days rather than "last 7 entries", so someone weighing twice a week gets that week's average, not a month's. Chosen over an exponentially smoothed trend because it's what the spec names, is easy to explain ("average of the last 7 days"), and doesn't invent values across gaps. The line is drawn connected across gaps.
+- **Current = the latest trend point** (all data, not the selected range), labeled "As of <date>" when the last weigh-in isn't today. **Change over the range = trend at the last weigh-in in the range minus trend at the first one in the range** (that first trend may average a few days from before the range). Needs 2 weigh-ins in the range. **To goal = |current trend − goal|** shown as "N lb" + "Goal X lb", with no "above/below", "gained" or "lost" wording; ≤0.05 lb shows "At goal".
+- Ranges count days back from today (1M = the 30 days before today + today), so a range always ends today even if the last weigh-in was earlier.
+- Weights are **stored rounded to 0.1 lb** (what scales show). Displayed with one decimal.
+- **Neutral styling:** arrows ↑/↓ and numbers only, all in the regular text color; no red, no green-for-loss, no praise anywhere (so never for low weights or fast loss). Daily dots are muted grey; only the trend line uses the accent.
+- **Y axis** is at least 4 lb tall (a steady week isn't magnified into big swings), padded 8%, gridlines at 1/2/5 × 10ⁿ steps. The goal line is included in the y-range only if it's within the data's span (or 5 lb) of the data; otherwise the chart says "Goal (150.0 lb) is outside this view." instead of squashing the line flat.
+- **Quick add overwrite is explicit**: the hint says the day is already saved and saving replaces it; the toast offers Undo, which restores the previous value. Saving without a note keeps that day's existing note.
+- **The edit sheet can't change the date** (would collide with the unique index); log the other day from the Weigh-in card and delete this one.
+- **Undo of a delete never overwrites** a weigh-in saved for that day in the meantime ("That day has a newer weigh-in, so it was kept.").
+- Goal weight lives in the same Settings card as the calorie goal, with one Save.
+
+**Known issues:**
+- Toasts hide after 6 s (as before).
+- With hundreds of weigh-ins the 1Y/All dots blend into a grey band behind the trend line — intended (the trend is the thing to read); no per-point tooltips.
+- The browser pane couldn't use `.claude/launch.json` (creating it was blocked for this session), so verification used `npm run dev` started directly; the production build was checked with `npm run build` only.
+- `CLAUDE.md` code map not updated (blocked for milestone sessions) — lines below.
+
+**Verified on the PC:** `npm run lint`, `npm test` (202 passing) and `npm run build` pass. In the browser pane (dev server, 390×844) with 284 seeded weigh-ins over 14 months (~30% of days skipped, a 12-day gap, a slow downward drift with ±1.5 lb noise):
+- Every range (1M/3M/6M/1Y/All) renders with the trend line clearly emphasized over faint dots; x labels "Nov 7 … Dec 5" (1M), "Oct Nov Dec" (3M), "Jul Sep Nov" (6M), "2026 Apr Jul Oct" (1Y/All); y labels 175/180/185/190. No overflow at 390 px.
+- Stats matched an independent calculation in the page: trend 181.9 lb as of Dec 3 (181.86), change · 3M −2.6 lb since Sep 5 (−2.61).
+- Settings → Goal weight 178 → Save → "Saved"; the Weight chart showed the dashed Goal line and "To goal 3.9 lb · Goal 178.0 lb".
+- Weigh-in 181.0 for today → toast; then 180.6 for today → still 285 rows (overwritten, no duplicate); Undo → 181.0 again. Edited Nov 30 to 182.0 (note kept); deleted it → 284 + "Deleted … · Undo" → Undo → back.
+- One-weigh-in state (big accent dot, "Latest", trend note) and the empty state checked; light and dark both checked.
+- Fixed during the checks: the y axis used 2.5-lb steps (labels like "187.5") → now 1/2/5 steps; "Nov 28" crowded "Dec 5" at the right edge; rows without a note had the weight off-center; the lone dot was too faint.
+- All test data was removed afterwards (database cleared back to first run, as it was before); the dev server was stopped.
+
+**For the organizer — `CLAUDE.md` code map lines to add:**
+- Weight (M5): repo `upsertWeight` → `{entry, previous?}` (looks the date up first; never trips the unique `&date` index) + `undoWeightSave`, `getWeightForDate`, `updateWeight` (weight/note only), `deleteWeight`/`restoreWeight` (restore refuses to overwrite a newer same-day entry), `listWeights` (oldest first), `listWeightsBetween`, `getLatestWeight`, hook `useWeights`. `WeightEntry.updatedAt` optional. `saveSettings({goalWeightLb: undefined})` clears the goal weight. Validation: `checkWeight`, `checkGoalWeight`, `roundWeight` (0.1 lb), `LIMITS.weightMin/Max`.
+- Libs (M5): `src/lib/trend.ts` `movingAverage` (trailing 7 calendar days, real weigh-ins only); `src/lib/weight.ts` ranges (`WEIGHT_RANGES`, `rangeStart`, `inDateRange`), `weightStats`, formatting (`formatWeight`, `formatChange`, `DIRECTION_ARROW`); `src/lib/chartScale.ts` (`linearScale`, `niceStep`, `yAxis`, `goalInView`, `timeTicks`). `dates.ts` `formatMonthDay`, `formatShortMonth`.
+- Screens (M5): `Weight` (Weigh-in card, chart card, stats, list), `EditWeightSheet`; `components/WeightChart.tsx` (SVG, viewBox 340×200). Settings has the goal weight field in the goals card.
+
+**Check on the phone:**
+1. Weight tab with no data: a Weigh-in card and a calm "No weigh-ins yet" card.
+2. Type your weight → Save: a "Saved … · Undo" toast; the chart shows one dot, the stat says "Latest", and a note says the trend starts with the second weigh-in.
+3. Tap the "Today ⌄" pill → pick an earlier day → enter a weight → Save. The trend line appears.
+4. Next day: the field is prefilled with your last weight; if it's the same, Save is one tap.
+5. Save again for a day that already has a weight: the hint says it'll be replaced, the list still shows one row for that day; Undo brings back the old value.
+6. Switch 1M / 3M / 6M / 1Y / All: the thick green line is the trend, the grey dots are daily weigh-ins; labels readable, nothing cut off.
+7. Settings → Goal weight → Save. Weight tab: dashed Goal line (when it's near your data) and "To goal N lb". Clear the field → Save: the tile goes back to "Set a goal weight".
+8. Tap a weigh-in → change the weight or add a note → Save; tap again → Delete → Undo.
+9. Ups and downs read as plain numbers with ↑/↓ — no red, no "gained".
+10. Dark mode: chart, stats, list and the edit sheet are readable.

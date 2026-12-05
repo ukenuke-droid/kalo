@@ -179,3 +179,15 @@ export function formatDayRange(from: DateKey, to: DateKey): string {
   const end = monthOf(from) === monthOf(to) ? String(parseDateKey(to).getDate()) : null;
   return `${monthDayFmt.format(parseDateKey(from))} – ${end ?? monthDayFmt.format(parseDateKey(to))}`;
 }
+
+/** "Nov 8" (chart labels). */
+export function formatMonthDay(key: DateKey): string {
+  return monthDayFmt.format(parseDateKey(key));
+}
+
+const shortMonthFmt = new Intl.DateTimeFormat('en-US', { month: 'short' });
+
+/** "Nov" (chart labels). */
+export function formatShortMonth(month: MonthKey): string {
+  return shortMonthFmt.format(parseDateKey(firstDayOfMonth(month)));
+}
