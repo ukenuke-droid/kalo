@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" class="bean bean--cozy">
+  <ellipse class="bean-shadow" cx="60" cy="111" rx="30" ry="4" fill="#3d5a4b" opacity="0.14"/>
+  <g class="bean-body">
+    <g class="bean-sprout">
+      <path d="M60 34C60 28 60.5 24 61.5 20" fill="none" stroke="#4f9a6a" stroke-width="2.5" stroke-linecap="round"/>
+      <path d="M61 21C53 12 43 15 45 22C50 26 57 25 61 21Z" fill="#7ccf96" stroke="#3d5a4b" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M62 20C67 10 78 10 78 16C75 23 67 24 62 20Z" fill="#7ccf96" stroke="#3d5a4b" stroke-width="2" stroke-linejoin="round"/>
+    </g>
+    <path class="bean-torso" d="M60 33C84 33 98 51 98 75C98 97 82 108 60 108C38 108 22 97 22 75C22 51 36 33 60 33Z" fill="#d6f0dc" stroke="#3d5a4b" stroke-width="2.5"/>
+    <ellipse cx="60" cy="93" rx="22" ry="11" fill="#eaf8ee"/>
+    <g class="bean-face">
+      <g class="bean-eyes"><path d="M44 65.5Q48 69.5 52 65.5" fill="none" stroke="#3d5a4b" stroke-width="2.5" stroke-linecap="round"/><path d="M68 65.5Q72 69.5 76 65.5" fill="none" stroke="#3d5a4b" stroke-width="2.5" stroke-linecap="round"/></g>
+      <ellipse class="bean-cheek" cx="39" cy="76" rx="6" ry="3.5" fill="#f5b2a3" opacity="0.85"/>
+      <ellipse class="bean-cheek" cx="81" cy="76" rx="6" ry="3.5" fill="#f5b2a3" opacity="0.85"/>
+      <path class="bean-mouth" d="M56 74.5Q60 78 64 74.5" fill="none" stroke="#3d5a4b" stroke-width="2.5" stroke-linecap="round"/>
+    </g>
+    <g class="bean-blanket">
+      <path d="M21 80C34 72 86 72 99 80C100 90 98 99 92 104C78 111 42 111 28 104C22 99 20 90 21 80Z" fill="#c9b8f0" stroke="#3d5a4b" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M27 88C44 84 76 84 93 88M29 97C46 93 74 93 91 97" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.7"/>
+    </g>
+    <g class="bean-mug">
+      <path d="M84 86A5 5 0 0 1 84 96" fill="none" stroke="#3d5a4b" stroke-width="2.5"/>
+      <rect x="66" y="82" width="18" height="17" rx="4" fill="#f7d9a8" stroke="#3d5a4b" stroke-width="2.5"/>
+      <ellipse class="bean-arm bean-arm-right" cx="66" cy="92" rx="5" ry="4.5" fill="#d6f0dc" stroke="#3d5a4b" stroke-width="2.2"/>
+    </g>
+  </g>
+  <g class="bean-steam" fill="none" stroke="#9fb3a9" stroke-width="2" stroke-linecap="round">
+    <path class="bean-steam-puff" d="M72 78C70 75 74 73 72 70"/>
+    <path class="bean-steam-puff" d="M78 78C76 75 80 73 78 70"/>
+  </g>
+</svg>

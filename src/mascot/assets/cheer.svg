@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" class="bean bean--cheer">
+  <ellipse class="bean-shadow" cx="60" cy="111" rx="30" ry="4" fill="#3d5a4b" opacity="0.14"/>
+  <g class="bean-body">
+    <g class="bean-sprout">
+      <path d="M60 34C60 28 60.5 24 61.5 20" fill="none" stroke="#4f9a6a" stroke-width="2.5" stroke-linecap="round"/>
+      <path d="M61 21C53 12 43 15 45 22C50 26 57 25 61 21Z" fill="#7ccf96" stroke="#3d5a4b" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M62 20C67 10 78 10 78 16C75 23 67 24 62 20Z" fill="#7ccf96" stroke="#3d5a4b" stroke-width="2" stroke-linejoin="round"/>
+    </g>
+    <ellipse class="bean-arm bean-arm-left" cx="23" cy="52" rx="6" ry="10" transform="rotate(-32 23 52)" fill="#d6f0dc" stroke="#3d5a4b" stroke-width="2.5"/>
+    <ellipse class="bean-arm bean-arm-right" cx="97" cy="52" rx="6" ry="10" transform="rotate(32 97 52)" fill="#d6f0dc" stroke="#3d5a4b" stroke-width="2.5"/>
+    <path class="bean-torso" d="M60 33C84 33 98 51 98 75C98 97 82 108 60 108C38 108 22 97 22 75C22 51 36 33 60 33Z" fill="#d6f0dc" stroke="#3d5a4b" stroke-width="2.5"/>
+    <ellipse cx="60" cy="93" rx="22" ry="11" fill="#eaf8ee"/>
+    <g class="bean-face">
+      <g class="bean-eyes">
+        <circle cx="48" cy="66" r="4.4" fill="#2a3631"/>
+        <circle cx="72" cy="66" r="4.4" fill="#2a3631"/>
+        <circle cx="46.7" cy="64.5" r="1.4" fill="#ffffff"/>
+        <circle cx="70.7" cy="64.5" r="1.4" fill="#ffffff"/>
+      </g>
+      <ellipse class="bean-cheek" cx="39" cy="76" rx="6" ry="3.5" fill="#f5b2a3" opacity="0.85"/>
+      <ellipse class="bean-cheek" cx="81" cy="76" rx="6" ry="3.5" fill="#f5b2a3" opacity="0.85"/>
+      <path class="bean-mouth" d="M52 73Q60 88 68 73Z" fill="#e9877a" stroke="#3d5a4b" stroke-width="2.2" stroke-linejoin="round"/>
+    </g>
+  </g>
+  <g class="bean-confetti">
+    <rect class="bean-confetti-bit" x="12" y="22" width="6" height="4" rx="1" fill="#f5b2a3" transform="rotate(-20 15 24)"/>
+    <circle class="bean-confetti-bit" cx="30" cy="12" r="2.6" fill="#ffd36e"/>
+    <rect class="bean-confetti-bit" x="88" y="14" width="6" height="4" rx="1" fill="#a9c8f5" transform="rotate(25 91 16)"/>
+    <circle class="bean-confetti-bit" cx="106" cy="30" r="2.6" fill="#c9b8f0"/>
+    <rect class="bean-confetti-bit" x="44" y="6" width="5" height="4" rx="1" fill="#7ccf96" transform="rotate(15 46 8)"/>
+    <circle class="bean-confetti-bit" cx="8" cy="44" r="2.2" fill="#a9c8f5"/>
+    <rect class="bean-confetti-bit" x="104" y="46" width="5" height="4" rx="1" fill="#ffd36e" transform="rotate(-30 106 48)"/>
+  </g>
+</svg>

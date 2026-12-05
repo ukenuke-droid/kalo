@@ -1,0 +1,550 @@
+/* Bean the mascot (PROJECT.md §6b). The art is in src/mascot/assets/*.svg; these rules animate
+   it through the class hooks listed in src/mascot/assets/README.md. Whole-body moves (bob, hop,
+   wiggle) run on wrapper elements, so replacement art without any hooks still moves. */
+
+.mascot {
+  position: relative;
+  flex: none;
+  width: 76px;
+  height: 76px;
+}
+
+.mascot--large {
+  width: 116px;
+  height: 116px;
+}
+
+.mascot-button {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.mascot-wiggle,
+.mascot-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 92%;
+}
+
+.mascot-art {
+  animation: mascot-enter 360ms var(--ease) both;
+}
+
+.mascot-art svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+@media (prefers-color-scheme: dark) {
+  .mascot-art svg {
+    filter: brightness(0.94) saturate(0.95);
+  }
+}
+
+/* Parts animate around their own box. */
+.mascot-art
+  :is(
+    .bean-body,
+    .bean-eyes,
+    .bean-sprout,
+    .bean-sparkle,
+    .bean-confetti,
+    .bean-steam-puff,
+    .bean-z,
+    .bean-medal
+  ) {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.mascot-art .bean-body {
+  transform-origin: 50% 100%;
+}
+
+.mascot-art .bean-sprout {
+  transform-origin: 50% 100%;
+}
+
+.mascot-art .bean-medal {
+  transform-origin: 50% 0;
+}
+
+/* ---- idle: gentle breathing bob, occasional blink ---- */
+
+.mascot[data-mood='idle'] .bean-body {
+  animation: bean-breathe 3.6s ease-in-out infinite;
+}
+
+.mascot[data-mood='idle'] .bean-sprout {
+  animation: bean-sway 4.8s ease-in-out infinite;
+}
+
+.mascot:is([data-mood='idle'], [data-mood='cheer']) .bean-eyes {
+  animation: bean-blink 5.2s ease-in-out 1.2s infinite;
+}
+
+/* ---- happy: small hop + sparkle ---- */
+
+.mascot[data-mood='happy'] .bean-body {
+  animation:
+    bean-hop 900ms var(--ease) 2,
+    bean-breathe 3.6s ease-in-out 1.8s infinite;
+}
+
+.mascot[data-mood='happy'] .bean-sparkle {
+  animation: bean-twinkle 1.6s ease-in-out infinite;
+}
+
+.mascot[data-mood='happy'] .bean-sparkle:nth-child(2) {
+  animation-delay: 0.4s;
+}
+
+.mascot[data-mood='happy'] .bean-sparkle:nth-child(3) {
+  animation-delay: 0.8s;
+}
+
+/* ---- cheer: arms up (in the art), bounce, confetti puff ---- */
+
+.mascot[data-mood='cheer'] .bean-body {
+  animation:
+    bean-bounce 520ms ease-in-out 3,
+    bean-breathe 3.6s ease-in-out 1.6s infinite;
+}
+
+.mascot[data-mood='cheer'] .bean-confetti {
+  animation: bean-puff 3.2s var(--ease) infinite;
+}
+
+/* ---- cozy: slow sway, steam from the mug ---- */
+
+.mascot[data-mood='cozy'] .bean-body {
+  animation: bean-rock 5s ease-in-out infinite;
+}
+
+.mascot[data-mood='cozy'] .bean-steam-puff {
+  animation: bean-rise 2.6s ease-in-out infinite;
+}
+
+.mascot[data-mood='cozy'] .bean-steam-puff:nth-child(2) {
+  animation-delay: 1.3s;
+}
+
+/* ---- sleepy: slow deep breaths, drifting Zzz ---- */
+
+.mascot[data-mood='sleepy'] .bean-body {
+  animation: bean-breathe-deep 4.8s ease-in-out infinite;
+}
+
+.mascot[data-mood='sleepy'] .bean-z {
+  animation: bean-drift 3.6s ease-in-out infinite;
+}
+
+.mascot[data-mood='sleepy'] .bean-z:nth-child(2) {
+  animation-delay: 1.2s;
+}
+
+.mascot[data-mood='sleepy'] .bean-z:nth-child(3) {
+  animation-delay: 2.4s;
+}
+
+/* ---- proud: puffed-up chest, swinging medal ---- */
+
+.mascot[data-mood='proud'] .bean-body {
+  animation: bean-puff-chest 2.8s ease-in-out infinite;
+}
+
+.mascot[data-mood='proud'] .bean-medal {
+  animation: bean-swing 2.8s ease-in-out infinite;
+}
+
+/* ---- tap: wiggle (two names take turns so a second tap restarts it) ---- */
+
+.mascot-wiggle.wiggle-a {
+  animation: bean-wiggle-a 600ms ease-in-out;
+}
+
+.mascot-wiggle.wiggle-b {
+  animation: bean-wiggle-b 600ms ease-in-out;
+}
+
+/* ---- speech bubble ---- */
+
+.mascot-bubble {
+  position: absolute;
+  top: 2px;
+  right: calc(100% + 8px);
+  z-index: 2;
+  display: grid;
+  gap: 2px;
+  width: max-content;
+  max-width: 190px;
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  font-size: 0.9375rem;
+  line-height: 1.3;
+  text-align: left;
+  pointer-events: none;
+  animation: bubble-pop 220ms var(--ease) both;
+}
+
+/* The tail points at Bean. */
+.mascot-bubble::after {
+  position: absolute;
+  top: 20px;
+  right: -6px;
+  width: 10px;
+  height: 10px;
+  border-top: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  background: var(--surface);
+  content: '';
+  transform: rotate(45deg);
+}
+
+.mascot--large .mascot-bubble {
+  top: 18px;
+  right: auto;
+  left: calc(100% + 10px);
+}
+
+.mascot--large .mascot-bubble::after {
+  right: auto;
+  left: -6px;
+  transform: rotate(-135deg);
+}
+
+.mascot-bubble-name {
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+@media (prefers-color-scheme: dark) {
+  .mascot-bubble,
+  .mascot-bubble::after {
+    background: var(--surface-2);
+  }
+}
+
+/* ---- Today: Bean sits above Eaten / Goal, beside the ring ---- */
+
+.summary {
+  position: relative;
+}
+
+.summary-side {
+  display: grid;
+  flex: 1;
+  gap: var(--space-2);
+  justify-items: start;
+  min-width: 0;
+}
+
+.summary-side .summary-stats {
+  gap: var(--space-2);
+}
+
+.summary-side .mascot {
+  margin: calc(-1 * var(--space-2)) 0 0 calc(-1 * var(--space-2));
+}
+
+/* ---- Settings: mascot preview (hidden debug card) ---- */
+
+.mascot-preview {
+  display: flex;
+  align-items: center;
+  min-height: 140px;
+  padding: var(--space-2) 0;
+}
+
+.mood-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.mood-picker .pill {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.mood-picker .pill[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* ---- keyframes ---- */
+
+@keyframes mascot-enter {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes mascot-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes mascot-tap-fade {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  40% {
+    opacity: 0.65;
+  }
+}
+
+@keyframes bubble-pop {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes bean-breathe {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+@keyframes bean-breathe-deep {
+  0%,
+  100% {
+    transform: scale(1, 1);
+  }
+  50% {
+    transform: scale(1.03, 0.98);
+  }
+}
+
+@keyframes bean-blink {
+  0%,
+  92%,
+  100% {
+    transform: scaleY(1);
+  }
+  95% {
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes bean-sway {
+  0%,
+  100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(4deg);
+  }
+}
+
+@keyframes bean-hop {
+  0%,
+  100% {
+    transform: translateY(0) scale(1, 1);
+  }
+  15% {
+    transform: translateY(0) scale(1.06, 0.94);
+  }
+  45% {
+    transform: translateY(-10px) scale(0.97, 1.04);
+  }
+  75% {
+    transform: translateY(0) scale(1.04, 0.96);
+  }
+}
+
+@keyframes bean-bounce {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes bean-twinkle {
+  0%,
+  100% {
+    opacity: 0.3;
+    transform: scale(0.7);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+@keyframes bean-puff {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.4);
+  }
+  14% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.06);
+  }
+  22% {
+    transform: translateY(0) scale(1);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(4px) scale(1);
+  }
+}
+
+@keyframes bean-rock {
+  0%,
+  100% {
+    transform: rotate(-2deg);
+  }
+  50% {
+    transform: rotate(2deg);
+  }
+}
+
+@keyframes bean-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes bean-drift {
+  0% {
+    opacity: 0;
+    transform: translate(-3px, 4px);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(4px, -8px);
+  }
+}
+
+@keyframes bean-puff-chest {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.03);
+  }
+}
+
+@keyframes bean-swing {
+  0%,
+  100% {
+    transform: rotate(-7deg);
+  }
+  50% {
+    transform: rotate(7deg);
+  }
+}
+
+@keyframes bean-wiggle-a {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  20% {
+    transform: rotate(-9deg);
+  }
+  45% {
+    transform: rotate(7deg);
+  }
+  70% {
+    transform: rotate(-4deg);
+  }
+  85% {
+    transform: rotate(2deg);
+  }
+}
+
+@keyframes bean-wiggle-b {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  20% {
+    transform: rotate(-9deg);
+  }
+  45% {
+    transform: rotate(7deg);
+  }
+  70% {
+    transform: rotate(-4deg);
+  }
+  85% {
+    transform: rotate(2deg);
+  }
+}
+
+/* Reduced motion: no bobbing, hopping or wiggling — moods and bubbles simply fade in, and a tap
+   dims Bean for a moment. (These beat the global reduced-motion rule in base.css.) */
+@media (prefers-reduced-motion: reduce) {
+  .mascot .mascot-art *,
+  .mascot .mascot-wiggle {
+    animation: none !important;
+  }
+
+  .mascot .mascot-art {
+    animation: mascot-fade 400ms ease both !important;
+  }
+
+  .mascot .mascot-wiggle.is-wiggling {
+    animation: mascot-tap-fade 600ms ease !important;
+  }
+
+  .mascot .mascot-bubble {
+    animation: mascot-fade 300ms ease both !important;
+  }
+}

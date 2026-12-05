@@ -10,6 +10,7 @@ export interface TextFieldProps {
   maxLength?: number;
   inputRef?: Ref<HTMLInputElement>;
   name?: string;
+  onBlur?: () => void;
 }
 
 /** Labeled single-line text input, styled like NumberField. */
@@ -22,6 +23,7 @@ export function TextField({
   maxLength = 120,
   inputRef,
   name,
+  onBlur,
 }: TextFieldProps) {
   const id = useId();
   return (
@@ -43,6 +45,7 @@ export function TextField({
           maxLength={maxLength}
           value={value}
           onInput={(e) => onValue(e.currentTarget.value)}
+          onBlur={onBlur}
           aria-invalid={error ? 'true' : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
         />

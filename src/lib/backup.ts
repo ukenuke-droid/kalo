@@ -8,7 +8,7 @@
 // Records are stored exactly as they are in the database, so export → wipe → import is a
 // lossless round trip.
 import type { Food, LogEntry, Recipe, RecipeIngredient, Settings, WeightEntry } from '../db/model';
-import { SCHEMA_VERSION } from '../db/model';
+import { MASCOT_NAME_MAX, SCHEMA_VERSION } from '../db/model';
 import { entryCalories, recipePerServing } from './calories';
 import { addDays, diffDays, isValidDateKey, toDateKey, todayKey, type DateKey } from './dates';
 import { isMeal } from './meals';
@@ -117,6 +117,10 @@ function bool(o: Obj, key: string): boolean {
   const v = o[key];
   if (typeof v !== 'boolean') fail(`bad ${key}`);
   return v;
+}
+
+function optBool(o: Obj, key: string): boolean | undefined {
+  return o[key] === undefined ? undefined : bool(o, key);
 }
 
 function timestampField(o: Obj, key: string, optional = false): string | undefined {
@@ -241,6 +245,12 @@ function readSettings(raw: unknown): Settings {
   opt(settings, 'goalWeightLb', num(raw, 'goalWeightLb', isValidWeight, true));
   opt(settings, 'lastBackupAt', timestampField(raw, 'lastBackupAt', true));
   opt(settings, 'backupNudgeSnoozedUntil', dateField(raw, 'backupNudgeSnoozedUntil', true));
+  // Mascot (M6b). Absent in older files: the defaults apply.
+  opt(settings, 'mascotEnabled', optBool(raw, 'mascotEnabled'));
+  opt(settings, 'mascotQuiet', optBool(raw, 'mascotQuiet'));
+  const mascotName = str(raw, 'mascotName', { optional: true });
+  if (mascotName !== undefined && mascotName.trim().length > MASCOT_NAME_MAX) fail('mascotName');
+  opt(settings, 'mascotName', mascotName?.trim());
   return settings;
 }
 

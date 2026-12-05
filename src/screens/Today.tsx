@@ -7,7 +7,7 @@ import { EntryList } from '../components/EntryList';
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon } from '../components/icons';
 import { Screen } from '../components/Screen';
 import { dismissToast, showToast } from '../components/Toast';
-import type { LogEntry } from '../db/model';
+import { mascotPrefs, type LogEntry } from '../db/model';
 import { deleteLogEntry, restoreLogEntry, useDayEntries } from '../db/repo';
 import { useAppSettings } from '../lib/appSettings';
 import { dayTotal } from '../lib/calories';
@@ -22,6 +22,7 @@ import {
   type DateKey,
 } from '../lib/dates';
 import { href, replaceRoute } from '../lib/router';
+import { TodayMascot } from '../mascot/TodayMascot';
 import { useTodayKey } from '../lib/useToday';
 import { AddSheet, type AddSession } from './AddSheet';
 import { BackupNudge } from './BackupNudge';
@@ -76,6 +77,12 @@ export function Today({ params = [] }: TodayProps) {
       <DaySummary
         eaten={entries ? dayTotal(entries) : undefined}
         goal={settings.dailyCalorieGoal}
+        mascot={
+          // Bean reacts to today, so it only shows on today.
+          isToday && mascotPrefs(settings).enabled ? (
+            <TodayMascot today={today} settings={settings} />
+          ) : undefined
+        }
       />
 
       <BackupNudge today={today} />

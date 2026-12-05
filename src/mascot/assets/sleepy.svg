@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" class="bean bean--sleepy">
+  <ellipse class="bean-shadow" cx="60" cy="111" rx="30" ry="4" fill="#3d5a4b" opacity="0.14"/>
+  <g class="bean-body">
+    <g transform="rotate(14 60 34)"><g class="bean-sprout">
+      <path d="M60 34C60 28 60.5 24 61.5 20" fill="none" stroke="#4f9a6a" stroke-width="2.5" stroke-linecap="round"/>
+      <path d="M61 21C53 12 43 15 45 22C50 26 57 25 61 21Z" fill="#7ccf96" stroke="#3d5a4b" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M62 20C67 10 78 10 78 16C75 23 67 24 62 20Z" fill="#7ccf96" stroke="#3d5a4b" stroke-width="2" stroke-linejoin="round"/>
+    </g></g>
+    <path class="bean-torso" d="M60 33C84 33 98 51 98 75C98 97 82 108 60 108C38 108 22 97 22 75C22 51 36 33 60 33Z" fill="#d6f0dc" stroke="#3d5a4b" stroke-width="2.5"/>
+    <ellipse cx="60" cy="93" rx="22" ry="11" fill="#eaf8ee"/>
+    <ellipse class="bean-arm bean-arm-left" cx="25" cy="81" rx="6" ry="9" transform="rotate(28 25 81)" fill="#d6f0dc" stroke="#3d5a4b" stroke-width="2.5"/>
+    <ellipse class="bean-arm bean-arm-right" cx="95" cy="81" rx="6" ry="9" transform="rotate(-28 95 81)" fill="#d6f0dc" stroke="#3d5a4b" stroke-width="2.5"/>
+    <g class="bean-face">
+      <g class="bean-eyes"><path d="M44 67H52" fill="none" stroke="#3d5a4b" stroke-width="2.5" stroke-linecap="round"/><path d="M68 67H76" fill="none" stroke="#3d5a4b" stroke-width="2.5" stroke-linecap="round"/></g>
+      <ellipse class="bean-cheek" cx="39" cy="76" rx="6" ry="3.5" fill="#f5b2a3" opacity="0.85"/>
+      <ellipse class="bean-cheek" cx="81" cy="76" rx="6" ry="3.5" fill="#f5b2a3" opacity="0.85"/>
+      <ellipse class="bean-mouth" cx="60" cy="77.5" rx="3.6" ry="4.6" fill="#e9877a" stroke="#3d5a4b" stroke-width="2.2"/>
+    </g>
+  </g>
+  <g class="bean-zzz" fill="#7d958a" font-family="system-ui, -apple-system, sans-serif" font-weight="700">
+    <text class="bean-z" x="84" y="40" font-size="11">z</text>
+    <text class="bean-z" x="93" y="29" font-size="14">z</text>
+    <text class="bean-z" x="103" y="16" font-size="17">Z</text>
+  </g>
+</svg>

@@ -13,7 +13,8 @@ import {
   type MergeStats,
 } from '../lib/backup';
 import { dayTotal, entryCalories, recipePerServing } from '../lib/calories';
-import { isValidDateKey, type DateKey } from '../lib/dates';
+import { addDays, isValidDateKey, type DateKey } from '../lib/dates';
+import type { DayLog } from '../mascot/moods';
 import { isMeal } from '../lib/meals';
 import type { Loggable } from '../lib/foodPicker';
 import {
@@ -29,6 +30,7 @@ import {
 } from '../lib/validation';
 import {
   DEFAULT_SETTINGS,
+  MASCOT_NAME_MAX,
   QUICK_ADD_NAME,
   SCHEMA_VERSION,
   type Food,
@@ -109,6 +111,12 @@ export async function saveSettings(patch: SettingsPatch = {}): Promise<Settings>
   }
   if (patch.goalWeightLb !== undefined && !isValidWeight(patch.goalWeightLb)) {
     throw new RangeError(`Goal weight out of range: ${patch.goalWeightLb}`);
+  }
+  if ('mascotName' in patch) {
+    // Trimmed; blank means "back to the default name" (the key is removed).
+    const name = patch.mascotName?.trim() ?? '';
+    if (name.length > MASCOT_NAME_MAX) throw new RangeError('Mascot name too long');
+    patch = { ...patch, mascotName: name === '' ? undefined : name };
   }
   return db.transaction('rw', db.settings, async () => {
     const current = await getSettings();
@@ -881,6 +889,43 @@ export async function getDataSummary(): Promise<BackupSummary> {
   });
 }
 
+// ---- mascot (M6b) ----
+
+/** Everything Bean's mood needs (src/mascot/moods.ts `selectMood`), read in one go. */
+export interface MascotSnapshot {
+  today: DayLog;
+  yesterday: DayLog;
+  /** Every date with at least one entry, oldest first. */
+  loggedDates: DateKey[];
+  /** Every weigh-in, oldest first. */
+  weights: WeightEntry[];
+}
+
+function dayLog(entries: LogEntry[]): DayLog {
+  const log: DayLog = { total: dayTotal(entries), count: entries.length };
+  for (const e of entries) {
+    if (!log.lastEntryAt || e.createdAt > log.lastEntryAt) log.lastEntryAt = e.createdAt;
+  }
+  return log;
+}
+
+export async function getMascotSnapshot(today: DateKey): Promise<MascotSnapshot> {
+  if (!isValidDateKey(today)) throw new RangeError(`Invalid date: ${today}`);
+  const [todayEntries, yesterdayEntries, dates, weights] = await Promise.all([
+    listEntriesForDate(today),
+    listEntriesForDate(addDays(today, -1)),
+    // Distinct dates straight from the `date` index (no entries are loaded).
+    db.logEntries.orderBy('date').uniqueKeys(),
+    listWeights(),
+  ]);
+  return {
+    today: dayLog(todayEntries),
+    yesterday: dayLog(yesterdayEntries),
+    loggedDates: dates as DateKey[],
+    weights,
+  };
+}
+
 // ---- reactive reads ----
 
 export interface Live<T> {
@@ -944,4 +989,9 @@ export function useDataSummary(): BackupSummary | undefined {
 /** Every weigh-in, oldest first (live). */
 export function useWeights(): WeightEntry[] | undefined {
   return useLive(listWeights, []).data;
+}
+
+/** Live mascot inputs for `today` (see getMascotSnapshot). */
+export function useMascotSnapshot(today: DateKey): MascotSnapshot | undefined {
+  return useLive(() => getMascotSnapshot(today), [today]).data;
 }

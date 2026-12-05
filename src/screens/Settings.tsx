@@ -7,6 +7,12 @@ import { Screen } from '../components/Screen';
 import { Switch } from '../components/Switch';
 import { TextField } from '../components/TextField';
 import { usePwaState } from '../components/UpdateToast';
+import {
+  MASCOT_DEFAULT_NAME,
+  MASCOT_NAME_MAX,
+  mascotPrefs,
+  type Settings as SettingsRow,
+} from '../db/model';
 import { clearAllData, saveSettings } from '../db/repo';
 import { useAppSettings } from '../lib/appSettings';
 import { lastBackupText } from '../lib/backup';
@@ -17,11 +23,15 @@ import { getStorageStatus, subscribeStorageStatus, type StorageStatus } from '..
 import { useTodayKey } from '../lib/useToday';
 import { checkGoal, checkGoalWeight, parseNumber } from '../lib/validation';
 import { weightInputText } from '../lib/weight';
+import { Mascot } from '../mascot/Mascot';
+import { MOODS, type Mood } from '../mascot/moods';
 import { APP_VERSION, exportBackup, exportCsv } from './backupActions';
 import { RestoreBackup } from './RestoreBackup';
 
 export function Settings() {
   const settings = useAppSettings();
+  // Hidden debug card: tap the version in About 5 times (see PROGRESS.md, M6b).
+  const [debug, setDebug] = useState(false);
   return (
     <Screen title="Settings">
       <GoalsForm goal={settings.dailyCalorieGoal} goalWeight={settings.goalWeightLb} />
@@ -36,9 +46,11 @@ export function Settings() {
           onChange={(showMeals) => void saveSettings({ showMeals })}
         />
       </section>
+      <MascotCard settings={settings} />
       <BackupCard lastBackupAt={settings.lastBackupAt} />
       <InstallHelp />
-      <About />
+      <About onSecret={() => setDebug(true)} />
+      {debug && <MascotPreview settings={settings} onClose={() => setDebug(false)} />}
       <DeleteAllData />
     </Screen>
   );
@@ -137,6 +149,125 @@ function GoalsForm({ goal, goalWeight }: { goal: number; goalWeight: number | un
         </p>
       </div>
     </form>
+  );
+}
+
+/** Bean on/off, name and quiet mode (PROJECT.md §6b). */
+function MascotCard({ settings }: { settings: SettingsRow }) {
+  const prefs = mascotPrefs(settings);
+  const stored = settings.mascotName ?? '';
+  const [name, setName] = useState(stored);
+  const [status, setStatus] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  // A restore can change the name underneath the field (same pattern as the goals form).
+  const shown = useRef(stored);
+  useEffect(() => {
+    if (shown.current === stored) return;
+    shown.current = stored;
+    setName(stored);
+  }, [stored]);
+
+  const saveName = async () => {
+    const next = name.trim();
+    if (next === stored) {
+      setName(next);
+      return;
+    }
+    if (next.length > MASCOT_NAME_MAX) {
+      setError(`Keep it to ${MASCOT_NAME_MAX} characters.`);
+      return;
+    }
+    shown.current = next;
+    try {
+      await saveSettings({ mascotName: next });
+      setName(next);
+      setStatus(next === '' ? `Back to ${MASCOT_DEFAULT_NAME}` : 'Saved');
+    } catch (err) {
+      console.error(err);
+      setError('That didn’t save. Please try again.');
+    }
+  };
+
+  return (
+    <section class="card settings-card" aria-labelledby="settings-mascot">
+      <h2 id="settings-mascot" class="settings-title">
+        Mascot
+      </h2>
+      <Switch
+        label={`Show ${prefs.name}`}
+        hint="A little friend on Today who cheers on your logging."
+        checked={prefs.enabled}
+        onChange={(on) => void saveSettings({ mascotEnabled: on ? undefined : false })}
+      />
+      {prefs.enabled && (
+        <>
+          <form
+            noValidate
+            onSubmit={(e) => {
+              e.preventDefault();
+              void saveName();
+            }}
+          >
+            <TextField
+              label="Name"
+              value={name}
+              placeholder={MASCOT_DEFAULT_NAME}
+              maxLength={MASCOT_NAME_MAX}
+              onValue={(next) => {
+                setName(next);
+                setError(null);
+                setStatus(null);
+              }}
+              onBlur={() => void saveName()}
+              error={error}
+            />
+          </form>
+          <p class="save-status" role="status">
+            {status ?? ''}
+          </p>
+          <Switch
+            label="Quiet mode"
+            hint={`${prefs.name} still moves, but doesn’t show speech bubbles.`}
+            checked={prefs.quiet}
+            onChange={(quiet) => void saveSettings({ mascotQuiet: quiet ? true : undefined })}
+          />
+        </>
+      )}
+    </section>
+  );
+}
+
+/** Hidden debug card: preview every mood (revealed from About). */
+function MascotPreview({ settings, onClose }: { settings: SettingsRow; onClose: () => void }) {
+  const prefs = mascotPrefs(settings);
+  const [mood, setMood] = useState<Mood>('idle');
+  return (
+    <section class="card settings-card" aria-labelledby="settings-mascot-preview">
+      <h2 id="settings-mascot-preview" class="settings-title">
+        Mascot preview
+      </h2>
+      <p class="settings-text">Debug: pick a mood, then tap {prefs.name}.</p>
+      <div class="mood-picker" role="group" aria-label="Mood">
+        {MOODS.map((m) => (
+          <button
+            key={m}
+            type="button"
+            class="pill"
+            aria-pressed={m === mood ? 'true' : 'false'}
+            onClick={() => setMood(m)}
+          >
+            {m}
+          </button>
+        ))}
+      </div>
+      <div class="mascot-preview">
+        <Mascot mood={mood} name={prefs.name} quiet={prefs.quiet} size="large" />
+      </div>
+      <button type="button" class="btn btn-secondary" onClick={onClose}>
+        Hide preview
+      </button>
+    </section>
   );
 }
 
@@ -259,16 +390,32 @@ function InstallHelp() {
   );
 }
 
-function About() {
+/** Taps on the version line that reveal the mascot preview, and the time allowed between them. */
+export const SECRET_TAPS = 5;
+const SECRET_GAP_MS = 1500;
+
+function About({ onSecret }: { onSecret: () => void }) {
   const { updateAvailable } = usePwaState();
   const built = Date.parse(__BUILD_TIME__);
+  const taps = useRef({ count: 0, last: 0 });
+  const tapVersion = () => {
+    const now = Date.now();
+    const t = taps.current;
+    t.count = now - t.last < SECRET_GAP_MS ? t.count + 1 : 1;
+    t.last = now;
+    if (t.count >= SECRET_TAPS) {
+      t.count = 0;
+      onSecret();
+    }
+  };
   return (
     <section class="card settings-card" aria-labelledby="settings-about">
       <h2 id="settings-about" class="settings-title">
         About
       </h2>
       <p class="about-name">Kalo</p>
-      <p class="settings-text">
+      {/* Tapping the version 5 times opens the hidden mascot preview. */}
+      <p class="settings-text" onClick={tapVersion}>
         Version {APP_VERSION}
         {Number.isNaN(built) ? '' : ` · built ${formatFullDate(toDateKey(new Date(built)))}`}
       </p>

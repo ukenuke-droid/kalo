@@ -91,7 +91,29 @@ export interface Settings {
   lastBackupAt?: string;
   /** The Today backup reminder stays hidden until this local day (M6; not indexed). */
   backupNudgeSnoozedUntil?: DateKey;
+  /** Show the mascot on Today (M6b). Absent = on. Not indexed. */
+  mascotEnabled?: boolean;
+  /** The mascot's name (M6b). Absent = MASCOT_DEFAULT_NAME. Trimmed, 1–MASCOT_NAME_MAX chars. */
+  mascotName?: string;
+  /** Quiet mode (M6b): animations only, no speech bubbles. Absent = off. */
+  mascotQuiet?: boolean;
   schemaVersion: number;
+}
+
+export const MASCOT_DEFAULT_NAME = 'Bean';
+export const MASCOT_NAME_MAX = 20;
+
+/** The mascot settings with their defaults filled in. */
+export function mascotPrefs(settings: Settings): {
+  enabled: boolean;
+  name: string;
+  quiet: boolean;
+} {
+  return {
+    enabled: settings.mascotEnabled !== false,
+    name: settings.mascotName?.trim() || MASCOT_DEFAULT_NAME,
+    quiet: settings.mascotQuiet === true,
+  };
 }
 
 /** Name stored for a quick entry logged without one. */
