@@ -1,0 +1,323 @@
+/* Screen-specific styles: Today, first run, Settings. */
+
+/* ---- Today: date header ---- */
+
+.day-header {
+  gap: var(--space-2);
+}
+
+.day-heading {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  border-radius: var(--radius-sm);
+}
+
+.day-heading:has(.day-picker:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 4px;
+}
+
+.day-title {
+  overflow: hidden;
+  font-size: 1.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.day-subtitle {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.day-subtitle svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Invisible native date input covering the heading: a tap opens the system date picker. */
+.day-picker {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  font-size: 16px;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+/* Desktop Chrome/Edge: make the picker button fill the input so any click opens it. */
+.day-picker::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  cursor: pointer;
+}
+
+.day-nav {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
+.day-nav .icon-btn svg {
+  width: 26px;
+  height: 26px;
+}
+
+/* ---- Today: summary ---- */
+
+.summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  min-height: 196px;
+  padding: var(--space-4) var(--space-5);
+}
+
+.ring-value {
+  font-size: 2.125rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ring-caption {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.summary-stats {
+  display: grid;
+  flex: 1;
+  gap: var(--space-4);
+  margin: 0;
+}
+
+.summary-stat dt {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.summary-stat dd {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Today: entries ---- */
+
+.entry-group {
+  margin-top: var(--space-5);
+}
+
+.entry-group-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 var(--space-1) var(--space-2);
+}
+
+.entry-group-title {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.entry-group-total {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.entry-list {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  list-style: none;
+}
+
+.entry-list li + li .entry-row {
+  box-shadow: inset 0 1px 0 var(--border);
+}
+
+.entry-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: var(--space-3);
+  width: 100%;
+  min-height: 62px;
+  padding: var(--space-2) var(--space-4);
+  border: 0;
+  background: none;
+  text-align: left;
+  transition: background-color var(--dur) var(--ease);
+}
+
+.entry-row:active {
+  background: var(--surface-2);
+}
+
+.entry-row:focus-visible {
+  outline-offset: -3px;
+}
+
+.entry-name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.entry-detail {
+  grid-column: 1;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.entry-cal {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.entry-cal small,
+.entry-group-total small {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.entries-empty {
+  margin-top: var(--space-6);
+  padding: 0 var(--space-4);
+  text-align: center;
+}
+
+.entries-empty-title {
+  font-weight: 600;
+}
+
+.entries-empty-text {
+  margin-top: var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+/* ---- Today: floating Add button ---- */
+
+.screen--fab {
+  padding-bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 56px + var(--space-6) * 2);
+}
+
+.fab {
+  position: fixed;
+  bottom: calc(var(--tabbar-h) + var(--safe-bottom) + var(--space-4));
+  left: 50%;
+  z-index: 15;
+  min-width: 148px;
+  min-height: 56px;
+  padding: 0 var(--space-6) 0 var(--space-5);
+  font-size: 1.0625rem;
+  box-shadow: var(--fab-shadow);
+  transform: translateX(-50%);
+}
+
+.fab.btn:active:not(:disabled) {
+  transform: translateX(-50%) scale(0.97);
+}
+
+/* ---- Sheets' forms ---- */
+
+.sheet-form {
+  padding-bottom: var(--space-1);
+}
+
+.entry-total {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3) var(--space-1) 0;
+  border-top: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.entry-total strong {
+  color: var(--text);
+  font-size: var(--text-lg);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- First run ---- */
+
+.first-run {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 100dvh;
+  max-width: 440px;
+  padding-bottom: calc(var(--safe-bottom) + var(--space-6));
+}
+
+.first-run-badge {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: var(--space-4);
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.first-run-lead {
+  margin: var(--space-2) 0 var(--space-5);
+  color: var(--text-muted);
+}
+
+.first-run-note {
+  margin-top: var(--space-5);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  text-align: center;
+}
+
+/* ---- Settings ---- */
+
+.settings-card {
+  margin-bottom: var(--space-4);
+}
+
+.settings-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.save-status {
+  color: var(--accent);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}

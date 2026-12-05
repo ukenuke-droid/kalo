@@ -4,20 +4,29 @@ interface ScreenProps {
   title: string;
   /** Optional controls on the right of the title (e.g. a button). */
   actions?: ComponentChildren;
+  /**
+   * Replaces the standard header entirely (Today's date header). It must still contain an
+   * `h1.screen-title` with tabIndex -1: the shell moves focus there on tab change.
+   */
+  header?: ComponentChildren;
+  /** Extra class on <main>, e.g. "screen--fab" to leave room for a floating button. */
+  class?: string;
   children?: ComponentChildren;
 }
 
 /** Standard screen layout: safe-area padding, a large title, then content. */
-export function Screen({ title, actions, children }: ScreenProps) {
+export function Screen({ title, actions, header, class: extraClass, children }: ScreenProps) {
   return (
-    <main class="screen">
-      <header class="screen-header">
-        {/* tabIndex -1 so the shell can move focus here on tab change (screen readers). */}
-        <h1 class="screen-title" tabIndex={-1}>
-          {title}
-        </h1>
-        {actions}
-      </header>
+    <main class={extraClass ? `screen ${extraClass}` : 'screen'}>
+      {header ?? (
+        <header class="screen-header">
+          {/* tabIndex -1 so the shell can move focus here on tab change (screen readers). */}
+          <h1 class="screen-title" tabIndex={-1}>
+            {title}
+          </h1>
+          {actions}
+        </header>
+      )}
       {children}
     </main>
   );

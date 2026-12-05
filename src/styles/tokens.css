@@ -15,6 +15,16 @@
   --tabbar-bg: rgb(250 247 242 / 0.88);
   --focus-ring: #2c6a51;
   --shadow: 0 1px 2px rgb(30 38 34 / 0.06), 0 4px 16px rgb(30 38 34 / 0.05);
+  --ring-track: #ebe5da;
+  /* Over the daily goal: a calm, warm honey. Never red — over-goal days aren't an alarm. */
+  --over: #c98a2b;
+  --error: #a4472b; /* inline form errors only */
+  --backdrop: rgb(24 30 27 / 0.36);
+  --sheet-shadow: 0 -4px 24px rgb(30 38 34 / 0.12);
+  --toast-bg: #26302b;
+  --toast-text: #f4f1ea;
+  --toast-action: #9fe0bf;
+  --fab-shadow: 0 6px 18px rgb(44 106 81 / 0.32);
 
   /* Type */
   --font:
@@ -65,5 +75,14 @@
     --tabbar-bg: rgb(18 22 20 / 0.88);
     --focus-ring: #8fd6b3;
     --shadow: none;
+    --ring-track: #28312d;
+    --over: #e3b466;
+    --error: #f0a17d;
+    --backdrop: rgb(0 0 0 / 0.55);
+    --sheet-shadow: 0 -1px 0 #2d3632;
+    --toast-bg: #e8eeea;
+    --toast-text: #121614;
+    --toast-action: #22644a;
+    --fab-shadow: 0 6px 18px rgb(0 0 0 / 0.45);
   }
 }

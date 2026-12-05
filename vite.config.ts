@@ -59,5 +59,7 @@ export default defineConfig({
     environment: 'jsdom',
     include: ['tests/**/*.test.{ts,tsx}'],
     setupFiles: ['tests/setup.ts'],
+    // Pin a timezone with DST so the date tests cover 23- and 25-hour days on every machine.
+    env: { TZ: 'America/New_York' },
   },
 });

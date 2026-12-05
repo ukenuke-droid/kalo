@@ -5,7 +5,7 @@ Milestone status and running notes. Each milestone session updates its own secti
 | Milestone | Status |
 |---|---|
 | M0 — Scaffold & deploy | done (2026-12-05); live-URL/phone check pending first deploy |
-| M1 — Data layer + Today log | not started |
+| M1 — Data layer + Today log | done (2026-12-05); phone check pending |
 | M2 — Saved foods + fast Add sheet | not started |
 | M3 — Recipes | not started |
 | M4 — History | not started |
@@ -70,3 +70,83 @@ Milestone status and running notes. Each milestone session updates its own secti
 4. Tap through all four tabs; quick double-taps don't zoom.
 5. Switch dark mode on/off in Control Center: colors follow, and the status bar stays readable.
 6. **Airplane mode:** open the app once online and wait a few seconds. Then swipe it closed, turn on airplane mode and open it from the Home Screen: it should load and the tabs should switch.
+
+### M1 — Data layer + Today log (done 2026-12-05)
+
+**Built:**
+- **Dexie 4** (runtime dependency, in §2) and `fake-indexeddb` (dev, for tests).
+- `src/db/model.ts`: all §4 types (Food, Recipe, RecipeIngredient, LogEntry, WeightEntry, Settings), plus `MEALS`, `DEFAULT_SETTINGS`, `DEFAULT_DAILY_GOAL` (2000), `QUICK_ADD_NAME` and `SCHEMA_VERSION`. It doesn't import Dexie, so screens can use the types.
+- `src/db/schema.ts`: database `kalo`. **Version 1 defines all five tables**, so later milestones don't need a migration just to add one. Indexes: `foods`/`recipes`: `id, name, lastUsedAt, useCount`; `logEntries`: `id, date, sourceId`; `weights`: `id, &date` (unique, enforces one weigh-in per day); `settings`: `id`. `favorite`/`archived` aren't indexed because IndexedDB can't index booleans; filter them in memory.
+- `src/db/repo.ts`:
+  - Settings: `getSettingsState` → `{settings, firstRun}`, `getSettings`, `saveSettings(patch)`.
+  - Log entries: `addLogEntry`, `updateLogEntry`, `deleteLogEntry` (returns the entry for Undo), `restoreLogEntry`, `listEntriesForDate`, `getDayTotal`.
+  - Also `clearAllData` and `newId` (UUID, with a `getRandomValues` fallback for non-HTTPS pages). Every write is re-validated and throws `RangeError` on bad data.
+  - Reactive reads: `useLive(query, deps)` wraps Dexie `liveQuery` in a Preact hook and keeps the previous result while a new query loads, so changing days doesn't flash. Also `useSettingsState()` and `useDayEntries(date)`.
+- `src/lib/dates.ts`: `DateKey`, `toDateKey`, `todayKey`, `isValidDateKey`, `parseDateKey` (local noon), `addDays`, `diffDays`, `msUntilNextDay`, `formatDate` ("Wed, Dec 3", or "Dec 31, 2025" outside this year) and `formatDayLabel` (Today/Yesterday/Tomorrow). `src/lib/useToday.ts`: `useTodayKey()` rolls over at local midnight and re-checks when the app comes back to the foreground.
+- `src/lib/calories.ts`: `entryCalories` = round(cpu × qty); `dayTotal` sums the rounded entries, so the rows add up to the total; `summarizeDay` (remaining/over/progress); formatters.
+- `src/lib/validation.ts`: `parseNumber` ("1,200", ".5", "0,5"), field checks with friendly messages, `LIMITS`. `src/lib/meals.ts`: meal labels, options, `mealForTime`. `src/lib/appSettings.ts`: settings context (`useAppSettings()`).
+- Router: `replaceRoute()` navigates without adding a history entry. Screens now receive `params`.
+- Components:
+  - `BottomSheet`: a portal that slides up and down. Closes with Escape, the backdrop or ×. It traps focus and gives it back on close, keeps its last content while closing, and sits above the iOS keyboard using `visualViewport`. `primeKeyboard()` lets the keyboard open together with the sheet.
+  - `Toast`: `showToast`/`dismissToast` can be called from anywhere, with `<ToastHost>` in the shell. Supports actions and hides after 6 s, or stays with `duration: null`.
+  - Also `NumberField` (text input with `inputmode`, suffix and inline error), `TextField`, `ProgressRing`, `SegmentedControl` (native radios), `DaySummary` and `EntryList`. `Screen` gained `header` and `class` props.
+- **First run** (`src/screens/FirstRun.tsx`): replaces the shell while no settings row exists. It has a goal field (500–10,000), "Save goal" and "Skip for now (use 2,000)", plus a short note that data stays on the device and that Kalo should be opened from the Home Screen icon. Then it lands on Today.
+- **Today**:
+  - Date header: day label, a sub-line, ‹ › buttons, a "Today" button when away from today, and a tap on the date opens the native date picker.
+  - Summary card: a ring showing "N left" or "N over", plus Eaten and Goal.
+  - Entry list: name, servings and calories for each entry. With `showMeals` on, entries are grouped by meal with per-meal totals.
+  - A floating **+ Add** button opens the Add sheet. Calories is focused first; name is optional; there's a meal picker when meals are on, preselected by time of day.
+  - Tapping a row opens the Edit sheet: name, servings, calories per serving, meal, a live total, and Save / Delete. Delete shows a "Deleted X · Undo" toast.
+  - Routes: `#/today` follows the clock; `#/today/YYYY-MM-DD` shows a given day. M4 can link there, and `goToDay` is exported.
+- **Settings**: a Daily calorie goal field with Save and a "Saved" status. The rest is still a placeholder.
+- Styles: `src/styles/components.css` and `src/styles/screens.css`. New light and dark tokens include `--ring-track`, `--over` (honey), `--error`, `--backdrop` and the toast colors.
+- Tests (71 in total):
+  - `dates`: `TZ=America/New_York` is pinned in `vite.config.ts` `test.env`. Covers the midnight boundary, the UTC-vs-local trap, DST spring/fall for keys, `addDays`, `diffDays`, 23 h/25 h `msUntilNextDay` and labels.
+  - `calories` and `validation` (including `mealForTime`).
+  - `repo`, against fake-indexeddb: schema and indexes, the unique weight date, first-run and merging of settings, add/update/delete/restore, ordering, totals and validation.
+  - `app`: first run (skip, save, error), the shell, the Settings goal.
+  - `today`: DaySummary under and over goal, add, inline errors, edit, delete + Undo, day navigation and the hash, logging to a past day, over-goal, meal grouping with a preselected meal.
+
+**Decisions / deviations:**
+- **`showMeals` defaults to off.** One flat list with no meal to pick means the fewest taps. When meals are on, the Add sheet preselects one by time of day: breakfast 4–11, lunch 11–15, dinner 17–21, snacks otherwise. Entries added while meals are off have no `meal`, so if meals are turned on later (the M6 toggle) they show under "Other".
+- **Unnamed quick entries are stored with the name "Quick add"**, not an empty string. That way every later consumer (CSV, copy-from-day, M2 recents) gets a usable name without needing a display fallback. Blanking the name in the Edit sheet does the same.
+- **Goal range is 500–10,000**, rounded to whole calories. The spec doesn't give one; this catches typos like "20".
+- **The 10,000-calorie limit applies to both calories per serving and the entry total**: round(cpu × qty) ≤ 10,000. Quantity only has to be > 0.
+- The Edit sheet edits **calories per serving** (the snapshot) and **servings**, and shows a live total. Fields that aren't touched keep their exact stored value, so 1/3 of a serving isn't rounded on save.
+- Over goal, the ring fills in a warm honey color (`--over`) and the center reads "N over"; the screen-reader label says "Over by N". Over-goal never uses red. The reddish `--error` color is only for form errors.
+- `createdAt` timestamps strictly increase within a session, so entries made in the same millisecond still list in the order they were logged.
+- The day being viewed lives in the hash, and stepping between days uses `replaceRoute`, so it doesn't add a history entry per day. The tab bar's Today link always returns to today. The Add sheet logs to the day that was showing when it opened, even if midnight passes while it's open.
+- Date picker: an invisible native `<input type="date">` sits over the heading. On iOS a tap opens the system picker; on desktop the picker indicator is stretched over the input. M4 replaces this with the History calendar.
+- No toast after a quick add, because the new row appears right away. The toast is used for delete + Undo.
+- If IndexedDB can't open at all, the app shows a short "Kalo can't open its storage" message instead of a blank screen.
+
+**Known issues / for later milestones:**
+- **iOS keyboard + sheet** couldn't be tested on the PC. The sheet lifts above the keyboard using `visualViewport`, and `primeKeyboard()` focuses a hidden input during the tap so iOS opens the keyboard. See the phone checks below.
+- Because `weights` has a unique `&date` index, M6's merge-import must match weights **by date**, not just by id, or `bulkPut` fails when two entries share a date. M5 upserts should look the date up first.
+- `WeightEntry` has no `updatedAt` (per spec), so M6's "newer `updatedAt` wins" merge needs its own rule for weights. Adding a non-indexed field doesn't need a schema version.
+- The sheet has no swipe-down-to-close (× / backdrop / Escape only). Swipe-to-delete on rows isn't built (it's optional in the spec).
+- The browser pane still can't register service workers; the console shows the M0 "error when fetching the script" message. Unrelated to M1.
+- `npm audit`: the same 4 moderate build-time advisories as M0.
+- The `CLAUDE.md` code map heading still says "(M0)", though M1 entries were added under it. Renaming it was blocked by a permission check in this session.
+
+**Verified on the PC:** `npm run lint`, `npm test` (71 passing) and `npm run build` pass. Checked with `npm run preview` in the browser pane at 390×844:
+- First run: typed 1,800 → Today.
+- Added "Oatmeal with berries" (450) and an unnamed 1,600 (Enter submits): 2,050 eaten, the ring turned honey with "250 over", no red anywhere.
+- Edit: servings 0 shows the inline message "Servings need to be more than 0."; 0.5 saves as 800 cal, and totals read 1,250 eaten / 550 left.
+- Delete showed the toast "Deleted Oatmeal with berries · Undo"; Undo put the entry back in its original position.
+- ‹ went to "Yesterday" (`#/today/2026-12-04`) with the Today button showing. Added 700 there; the Today button returned to `#/today`.
+- **After a reload, all entries on both days and the goal were still there.** Settings showed the goal.
+- Dark mode checked on Today, Yesterday and the Edit sheet.
+- Fixed during the checks: number inputs with large text could make the page wider than 390px.
+
+**Check on the phone:**
+1. Fresh install (or after deleting the Home Screen app's data): the "Welcome to Kalo" goal screen shows. Enter a goal and you land on Today. (Or Skip → goal 2,000.)
+2. Tap **+ Add**: the sheet slides up **and the number keypad opens right away**. The whole sheet should sit above the keyboard, with the calories field and the Add button visible. Type calories and tap Add: the row appears and the totals update.
+3. In the Add sheet, tap the Name field: the letter keyboard appears and the sheet stays visible above it.
+4. Tap a row: the Edit sheet opens without popping up the keyboard. Change servings to 0.5 and Save. Then tap Delete: a "Deleted … Undo" toast appears above the Add button, and Undo brings the entry back.
+5. Go over the goal: the ring turns honey with "N over". It should look calm, with no red.
+6. Use ‹ / › to move between days; the "Today" button appears when you're away from today. Tap the date heading: the iOS date picker opens, and choosing a day jumps there.
+7. Swipe the app closed and reopen it from the Home Screen: the entries and goal are still there.
+8. Leave the app open or in the background past midnight, then come back: "Today" is now the new day, with an empty log.
+9. In Settings, change the goal and tap Save, then check the ring and Goal on Today.
+10. Dark mode: Today, both sheets and the toast are all readable.

@@ -37,6 +37,15 @@ export function navigate(name: string, ...params: string[]): void {
   location.hash = href(name, ...params);
 }
 
+/**
+ * Navigate without adding a history entry (e.g. stepping between days on Today), so Back
+ * doesn't walk through every day visited. Still fires `hashchange`.
+ */
+export function replaceRoute(name: string, ...params: string[]): void {
+  const next = href(name, ...params);
+  if (location.hash !== next) location.replace(next);
+}
+
 /** Current route; re-renders on hash changes. */
 export function useHashRoute(): Route {
   const [route, setRoute] = useState(() => parseHash(location.hash));
