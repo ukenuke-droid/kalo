@@ -324,7 +324,213 @@
 /* ---- Settings ---- */
 
 .settings-card {
+  display: grid;
+  gap: var(--space-3);
   margin-bottom: var(--space-4);
+}
+
+.settings-card > .field {
+  margin: 0;
+}
+
+.settings-title {
+  font-size: var(--text-lg);
+  font-weight: 650;
+}
+
+.settings-subtitle {
+  margin-top: var(--space-2);
+  font-size: var(--text-md);
+  font-weight: 600;
+}
+
+.settings-text {
+  color: var(--text-muted);
+}
+
+.settings-note {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.backup-last strong {
+  font-weight: 650;
+}
+
+.settings-stack {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.settings-row-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+
+.settings-row-buttons .btn {
+  padding: 0 var(--space-3);
+}
+
+.restore-error {
+  margin: 0;
+}
+
+/* Install help: a <details> card. The summary row is the tap target. */
+.settings-details > .settings-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--tap);
+  margin: calc(-1 * var(--space-2)) 0;
+  cursor: pointer;
+  list-style: none;
+}
+
+.settings-summary::-webkit-details-marker {
+  display: none;
+}
+
+.settings-summary::after {
+  content: '';
+  width: 9px;
+  height: 9px;
+  margin-right: var(--space-1);
+  border-right: 2px solid var(--text-muted);
+  border-bottom: 2px solid var(--text-muted);
+  transform: rotate(45deg);
+  transition: transform var(--dur) var(--ease);
+}
+
+.settings-details[open] > .settings-summary::after {
+  transform: rotate(-135deg);
+}
+
+.settings-details[open] > .settings-summary {
+  margin-bottom: 0;
+}
+
+.install-steps {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: 1.4em;
+}
+
+.install-note {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.about-name {
+  font-size: var(--text-lg);
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.settings-update {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.settings-danger {
+  display: flex;
+  justify-content: center;
+  margin-top: var(--space-2);
+}
+
+.btn-muted {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.delete-note {
+  margin-bottom: var(--space-4);
+  color: var(--text-muted);
+}
+
+/* ---- Restore sheet ---- */
+
+.restore {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.restore-summary {
+  font-weight: 600;
+}
+
+.restore-meta {
+  margin-top: calc(-1 * var(--space-3));
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.restore-option {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.restore-help {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.restore-confirm {
+  display: grid;
+  gap: var(--space-4);
+}
+
+/* ---- First run: restore link ---- */
+
+.first-run-restore {
+  margin-top: var(--space-2);
+}
+
+/* ---- Today: backup reminder ---- */
+
+.nudge {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  padding: var(--space-4) var(--space-2) var(--space-4) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+}
+
+.nudge-body {
+  display: grid;
+  flex: 1;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.nudge-title {
+  font-weight: 650;
+}
+
+.nudge-text {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.nudge-action {
+  justify-self: start;
+  min-height: var(--tap);
+  margin-top: var(--space-2);
+  padding: 0 var(--space-4);
+  font-size: 0.9375rem;
+}
+
+.nudge-close {
+  flex: none;
+  margin-top: calc(-1 * var(--space-2));
+  color: var(--text-muted);
 }
 
 .settings-actions {
@@ -764,6 +970,11 @@ button.cal-day:active {
 .cal-day--outside {
   color: var(--text-muted);
   opacity: 0.55;
+}
+
+/* Today stays fully visible even when it sits in a neighbouring month's row (M4 known issue). */
+.cal-day--outside.cal-day--today {
+  opacity: 1;
 }
 
 .cal-day--future {

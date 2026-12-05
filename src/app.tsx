@@ -3,6 +3,7 @@ import type { ComponentType } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import { TabBar, type TabId } from './components/TabBar';
 import { ToastHost } from './components/Toast';
+import { UpdateToast } from './components/UpdateToast';
 import { useSettingsState } from './db/repo';
 import { SettingsContext } from './lib/appSettings';
 import { useHashRoute } from './lib/router';
@@ -61,7 +62,9 @@ export function App() {
     <SettingsContext.Provider value={settingsState.data.settings}>
       <ScreenComponent params={known ? route.params : []} />
       <TabBar active={tab} />
-      <ToastHost />
+      <ToastHost>
+        <UpdateToast />
+      </ToastHost>
     </SettingsContext.Provider>
   );
 }

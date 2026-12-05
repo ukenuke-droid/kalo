@@ -4,6 +4,7 @@
 //
 // <ToastHost /> is rendered once by the app shell. Call showToast() from anywhere (screens, the
 // M2 Add sheet, the M6 "Update available — Reload" toast with `duration: null`).
+import type { ComponentChildren } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 
 export interface ToastAction {
@@ -46,7 +47,8 @@ export function dismissToast(id?: number): void {
   emit();
 }
 
-export function ToastHost() {
+/** `children` are pinned toasts shown above the current one (the update toast). */
+export function ToastHost({ children }: { children?: ComponentChildren }) {
   const [toast, setToast] = useState<ToastState | null>(current);
 
   useEffect(() => {
@@ -67,6 +69,7 @@ export function ToastHost() {
   // The live region stays in the DOM so screen readers announce each new message.
   return (
     <div class="toast-region" role="status" aria-live="polite">
+      {children}
       {toast && (
         <div class="toast" key={toast.id}>
           <span class="toast-message">{toast.message}</span>

@@ -5,6 +5,13 @@
 // underlying data changes (Dexie liveQuery), so screens never have to refresh by hand.
 import { liveQuery } from 'dexie';
 import { useEffect, useState } from 'preact/hooks';
+import {
+  mergeBackupData,
+  type BackupData,
+  type BackupFile,
+  type BackupSummary,
+  type MergeStats,
+} from '../lib/backup';
 import { dayTotal, entryCalories, recipePerServing } from '../lib/calories';
 import { isValidDateKey, type DateKey } from '../lib/dates';
 import { isMeal } from '../lib/meals';
@@ -111,8 +118,11 @@ export async function saveSettings(patch: SettingsPatch = {}): Promise<Settings>
       id: 'singleton',
       schemaVersion: SCHEMA_VERSION,
     };
-    // `goalWeightLb: undefined` clears the goal weight.
-    if ('goalWeightLb' in patch && patch.goalWeightLb === undefined) delete next.goalWeightLb;
+    // An optional field patched to undefined is removed (`goalWeightLb: undefined` clears the
+    // goal weight), so stored rows never carry undefined-valued keys.
+    for (const key of Object.keys(next) as (keyof Settings)[]) {
+      if (next[key] === undefined) delete next[key];
+    }
     await db.settings.put(next);
     return next;
   });
@@ -779,9 +789,96 @@ export async function getLatestWeight(): Promise<WeightEntry | undefined> {
 
 // ---- everything ----
 
-/** Delete every row in every table (tests; M6 "replace all" restore). */
+/** Delete every row in every table ("Delete all data"; tests). The app returns to first run. */
 export async function clearAllData(): Promise<void> {
   await db.transaction('rw', db.tables, () => Promise.all(db.tables.map((t) => t.clear())));
+}
+
+/** Every row of every table, read in one transaction (for a backup). Rows come in id order. */
+export async function exportAllData(): Promise<BackupData> {
+  return db.transaction(
+    'r',
+    [db.foods, db.recipes, db.logEntries, db.weights, db.settings],
+    async () => {
+      const [foods, recipes, logEntries, weights, settings] = await Promise.all([
+        db.foods.toArray(),
+        db.recipes.toArray(),
+        db.logEntries.toArray(),
+        db.weights.toArray(),
+        db.settings.get('singleton'),
+      ]);
+      const data: BackupData = { foods, recipes, logEntries, weights };
+      if (settings) data.settings = settings;
+      return data;
+    },
+  );
+}
+
+/** Record a finished export (Settings shows it; the Today reminder goes away). */
+export async function markBackedUp(at: string): Promise<void> {
+  await saveSettings({ lastBackupAt: at, backupNudgeSnoozedUntil: undefined });
+}
+
+/** "Not now" on the Today backup reminder: hide it until `until` (a local day). */
+export async function snoozeBackupNudge(until: DateKey): Promise<void> {
+  await saveSettings({ backupNudgeSnoozedUntil: until });
+}
+
+export type ImportMode = 'replace' | 'merge';
+
+export interface ImportResult {
+  mode: ImportMode;
+  /** Merge only: what changed. */
+  stats?: MergeStats;
+}
+
+/** Write whole tables in the current transaction (they were just cleared). */
+async function writeAll(data: BackupData): Promise<void> {
+  await Promise.all(db.tables.map((t) => t.clear()));
+  await db.foods.bulkAdd(data.foods);
+  await db.recipes.bulkAdd(data.recipes);
+  await db.logEntries.bulkAdd(data.logEntries);
+  await db.weights.bulkAdd(data.weights);
+  if (data.settings) await db.settings.put({ ...data.settings, schemaVersion: SCHEMA_VERSION });
+}
+
+/**
+ * Restore a parsed backup (see src/lib/backup.ts) in ONE transaction: if anything fails,
+ * nothing changes.
+ * - 'replace': this phone's data is swapped for the file's. If the file has no settings, this
+ *   phone's settings are kept.
+ * - 'merge': mergeBackupData's rules (newer wins by id; weigh-ins by date; settings kept).
+ */
+export async function importBackup(file: BackupFile, mode: ImportMode): Promise<ImportResult> {
+  return db.transaction('rw', db.tables, async () => {
+    if (mode === 'replace') {
+      const data: BackupData = { ...file.data };
+      if (!data.settings) {
+        const current = await db.settings.get('singleton');
+        if (current) data.settings = current;
+      }
+      await writeAll(data);
+      return { mode };
+    }
+    const current = await exportAllData();
+    const { data, stats } = mergeBackupData(current, file.data);
+    await writeAll(data);
+    return { mode, stats };
+  });
+}
+
+/** How much is stored (the backup reminder only shows when there's something to lose). */
+export async function getDataSummary(): Promise<BackupSummary> {
+  return db.transaction('r', [db.foods, db.recipes, db.logEntries, db.weights], async () => {
+    const [foods, recipes, logEntries, weights, dates] = await Promise.all([
+      db.foods.count(),
+      db.recipes.count(),
+      db.logEntries.count(),
+      db.weights.count(),
+      db.logEntries.orderBy('date').uniqueKeys(),
+    ]);
+    return { foods, recipes, logEntries, weights, logDays: dates.length };
+  });
 }
 
 // ---- reactive reads ----
@@ -837,6 +934,11 @@ export function useRecipes(archived = false): Recipe[] | undefined {
 
 export function useLoggables(): Loggable[] | undefined {
   return useLive(listLoggables, []).data;
+}
+
+/** Live counts of everything stored (see getDataSummary). */
+export function useDataSummary(): BackupSummary | undefined {
+  return useLive(getDataSummary, []).data;
 }
 
 /** Every weigh-in, oldest first (live). */

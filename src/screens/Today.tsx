@@ -24,6 +24,7 @@ import {
 import { href, replaceRoute } from '../lib/router';
 import { useTodayKey } from '../lib/useToday';
 import { AddSheet, type AddSession } from './AddSheet';
+import { BackupNudge } from './BackupNudge';
 import { EditEntrySheet } from './EditEntrySheet';
 
 export interface TodayProps {
@@ -76,6 +77,8 @@ export function Today({ params = [] }: TodayProps) {
         eaten={entries ? dayTotal(entries) : undefined}
         goal={settings.dailyCalorieGoal}
       />
+
+      <BackupNudge today={today} />
 
       {entries && (
         <EntryList

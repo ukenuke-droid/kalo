@@ -6,6 +6,7 @@ import { saveSettings } from '../db/repo';
 import { formatCalories } from '../lib/calories';
 import { replaceRoute } from '../lib/router';
 import { checkGoal } from '../lib/validation';
+import { RestoreBackup } from './RestoreBackup';
 
 export function FirstRun() {
   const [goal, setGoal] = useState('');
@@ -84,6 +85,13 @@ export function FirstRun() {
           </button>
         </div>
       </form>
+      <div class="first-run-restore">
+        <RestoreBackup
+          variant="quiet"
+          label="Restore from a backup"
+          onRestored={() => replaceRoute('today')}
+        />
+      </div>
       <p class="first-run-note">
         Your data stays on this device. On iPhone, open Kalo from its Home Screen icon: Safari tabs
         keep separate data.

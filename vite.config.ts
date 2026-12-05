@@ -2,6 +2,7 @@
 import preact from '@preact/preset-vite';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { readFileSync } from 'node:fs';
 
 // GitHub Pages serves the repo at /<repo-name>/, so base, start_url and scope all match it.
 const BASE = '/kalo/';
@@ -9,8 +10,17 @@ const BASE = '/kalo/';
 // Keep in sync with --bg in src/styles/tokens.css and the theme-color metas in index.html.
 const BG_LIGHT = '#faf7f2';
 
+const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
+  version: string;
+};
+
 export default defineConfig({
   base: BASE,
+  // Shown in Settings → About (declared in src/env.d.ts).
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version),
+    __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
+  },
   plugins: [
     preact(),
     VitePWA({

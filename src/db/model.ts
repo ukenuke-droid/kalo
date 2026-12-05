@@ -87,7 +87,10 @@ export interface Settings {
   goalWeightLb?: number;
   /** Group the Today log by meal. */
   showMeals: boolean;
+  /** ISO timestamp of the last export that went through (M6). */
   lastBackupAt?: string;
+  /** The Today backup reminder stays hidden until this local day (M6; not indexed). */
+  backupNudgeSnoozedUntil?: DateKey;
   schemaVersion: number;
 }
 

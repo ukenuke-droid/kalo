@@ -1,7 +1,7 @@
 {
   "name": "kalo",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.6.0",
   "description": "Kalo — an offline-first calorie and weight tracker PWA for iPhone.",
   "type": "module",
   "scripts": {
