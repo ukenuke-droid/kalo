@@ -1,5 +1,5 @@
 // Today (home): one day's summary and log. Routes: #/today follows the current day (and rolls
-// over at midnight); #/today/YYYY-MM-DD shows a specific day (M4's calendar links here).
+// over at midnight); #/today/YYYY-MM-DD shows a specific day. The date heading opens History.
 import { useRef, useState } from 'preact/hooks';
 import { primeKeyboard } from '../components/BottomSheet';
 import { DaySummary } from '../components/DaySummary';
@@ -16,10 +16,12 @@ import {
   diffDays,
   formatDate,
   formatDayLabel,
+  formatMonth,
   isValidDateKey,
+  monthOf,
   type DateKey,
 } from '../lib/dates';
-import { replaceRoute } from '../lib/router';
+import { href, replaceRoute } from '../lib/router';
 import { useTodayKey } from '../lib/useToday';
 import { AddSheet, type AddSession } from './AddSheet';
 import { EditEntrySheet } from './EditEntrySheet';
@@ -123,17 +125,11 @@ function DayHeader({ date, today }: { date: DateKey; today: DateKey }) {
           {relativeText(date, today)}
           <ChevronDownIcon />
         </p>
-        {/* Invisible native date input over the heading: tapping the date opens the system
-            picker. (M4 replaces this with the History calendar.) */}
-        <input
-          class="day-picker"
-          type="date"
-          aria-label="Choose a day"
-          value={date}
-          onChange={(e) => {
-            const value = e.currentTarget.value;
-            if (isValidDateKey(value)) goToDay(value, today);
-          }}
+        {/* The whole heading opens the History calendar on this day's month. */}
+        <a
+          class="day-heading-link"
+          href={href('history', monthOf(date), date)}
+          aria-label={`Open calendar, ${formatMonth(monthOf(date))}`}
         />
       </div>
       <div class="day-nav">

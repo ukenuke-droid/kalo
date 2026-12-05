@@ -96,3 +96,86 @@ export function formatDayLabel(key: DateKey, today: DateKey = todayKey()): strin
       return formatDate(key, today);
   }
 }
+
+// ---- months & weeks ----
+
+/** A calendar month, `YYYY-MM`. */
+export type MonthKey = string;
+
+const MONTH_RE = /^(\d{4})-(\d{2})$/;
+
+/** True for a well-formed `YYYY-MM` with a month 01–12. */
+export function isValidMonthKey(value: unknown): value is MonthKey {
+  if (typeof value !== 'string') return false;
+  const m = MONTH_RE.exec(value);
+  if (!m) return false;
+  const month = Number(m[2]);
+  return Number(m[1]) >= 1 && month >= 1 && month <= 12;
+}
+
+/** The month a day falls in: "2026-12-05" → "2026-12". */
+export function monthOf(key: DateKey): MonthKey {
+  return key.slice(0, 7);
+}
+
+/** The month `months` after `month` (negative goes back), across year boundaries. */
+export function addMonths(month: MonthKey, months: number): MonthKey {
+  if (!isValidMonthKey(month)) throw new RangeError(`Invalid month key: ${String(month)}`);
+  const [y, m] = month.split('-').map(Number);
+  const index = y * 12 + (m - 1) + months;
+  return `${pad(Math.floor(index / 12), 4)}-${pad((((index % 12) + 12) % 12) + 1)}`;
+}
+
+/** Number of days in the month (28–31). */
+export function daysInMonth(month: MonthKey): number {
+  if (!isValidMonthKey(month)) throw new RangeError(`Invalid month key: ${String(month)}`);
+  const [y, m] = month.split('-').map(Number);
+  // Day 0 of the next month = the last day of this one.
+  return new Date(y, m, 0, 12).getDate();
+}
+
+export function firstDayOfMonth(month: MonthKey): DateKey {
+  if (!isValidMonthKey(month)) throw new RangeError(`Invalid month key: ${String(month)}`);
+  return `${month}-01`;
+}
+
+export function lastDayOfMonth(month: MonthKey): DateKey {
+  return `${month}-${pad(daysInMonth(month))}`;
+}
+
+/** Day of the week, 0 = Sunday … 6 = Saturday. */
+export function weekday(key: DateKey): number {
+  return parseDateKey(key).getDay();
+}
+
+/** The first day of the week containing `key`; weeks start on `weekStartsOn` (0 = Sunday). */
+export function startOfWeek(key: DateKey, weekStartsOn = 0): DateKey {
+  return addDays(key, -((weekday(key) - weekStartsOn + 7) % 7));
+}
+
+const monthYearFmt = new Intl.DateTimeFormat('en-US', { month: 'long', year: 'numeric' });
+
+/** "December 2026". */
+export function formatMonth(month: MonthKey): string {
+  return monthYearFmt.format(parseDateKey(firstDayOfMonth(month)));
+}
+
+const fullDateFmt = new Intl.DateTimeFormat('en-US', {
+  weekday: 'long',
+  month: 'long',
+  day: 'numeric',
+  year: 'numeric',
+});
+
+/** "Saturday, December 5, 2026" (for screen-reader labels). */
+export function formatFullDate(key: DateKey): string {
+  return fullDateFmt.format(parseDateKey(key));
+}
+
+const monthDayFmt = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
+
+/** A short range: "Nov 30 – Dec 6", "Dec 7 – 13", "Dec 27 – Jan 2". */
+export function formatDayRange(from: DateKey, to: DateKey): string {
+  const end = monthOf(from) === monthOf(to) ? String(parseDateKey(to).getDate()) : null;
+  return `${monthDayFmt.format(parseDateKey(from))} – ${end ?? monthDayFmt.format(parseDateKey(to))}`;
+}

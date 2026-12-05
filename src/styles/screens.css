@@ -13,7 +13,8 @@
   border-radius: var(--radius-sm);
 }
 
-.day-heading:has(.day-picker:focus-visible) {
+.day-heading:has(.day-picker:focus-visible),
+.day-heading:has(.day-heading-link:focus-visible) {
   outline: 2px solid var(--focus-ring);
   outline-offset: 4px;
 }
@@ -62,6 +63,22 @@
   width: auto;
   height: auto;
   cursor: pointer;
+}
+
+/* Today: a transparent link over the whole date heading opens History. */
+.day-heading-link {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.day-heading-link:focus-visible {
+  outline: none; /* the heading shows the ring (above) */
+}
+
+.day-heading-link:active {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
 }
 
 .day-nav {
@@ -672,4 +689,211 @@
 
 .recipe-actions {
   grid-template-columns: 1fr 1fr;
+}
+
+/* ---- History (calendar) ---- */
+
+.history-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: calc(-1 * var(--space-2)) 0 0 calc(-1 * var(--space-3));
+}
+
+.back-pill {
+  gap: 2px;
+  padding-left: var(--space-1);
+}
+
+.back-pill svg {
+  width: 22px;
+  height: 22px;
+}
+
+.icon-btn:disabled {
+  opacity: 0.3;
+}
+
+.calendar {
+  padding: var(--space-3) var(--space-2) var(--space-4);
+}
+
+.cal-weekdays,
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.cal-weekdays {
+  padding-bottom: var(--space-1);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.cal-day {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  min-height: 52px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--text-md);
+  font-variant-numeric: tabular-nums;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button.cal-day:active {
+  background: var(--surface-2);
+}
+
+.cal-num {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  line-height: 1;
+}
+
+.cal-day--outside {
+  color: var(--text-muted);
+  opacity: 0.55;
+}
+
+.cal-day--future {
+  color: var(--text-muted);
+  opacity: 0.45;
+}
+
+/* Room for the dot so numbers line up whether or not a day has one. */
+.cal-day--future::after {
+  content: '';
+  height: 8px;
+}
+
+.cal-day--today .cal-num {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
+
+.cal-day--selected:not(.cal-day--today) .cal-num {
+  box-shadow: inset 0 0 0 2px var(--accent);
+  font-weight: 700;
+}
+
+.cal-dot {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.cal-dot[data-status='under'] {
+  background: var(--accent);
+}
+
+/* Over goal: the calm honey used by Today's ring. Never red. */
+.cal-dot[data-status='over'] {
+  background: var(--over);
+}
+
+/* Not logged: an empty space in the grid; a faint ring in the legend. */
+.cal-day .cal-dot[data-status='none'] {
+  background: transparent;
+}
+
+.cal-legend .cal-dot[data-status='none'] {
+  box-shadow: inset 0 0 0 1.5px var(--border);
+}
+
+.cal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-1) var(--space-4);
+  margin: var(--space-3) var(--space-2) 0;
+  padding: 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  list-style: none;
+}
+
+.cal-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cal-note,
+.week-note {
+  margin-top: var(--space-2);
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+.week-card {
+  margin-top: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+}
+
+.week-note {
+  margin: 2px 0 var(--space-2);
+  text-align: left;
+}
+
+.week-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.week-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: var(--tap);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--border);
+}
+
+.week-range {
+  font-weight: 500;
+}
+
+.week-value {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.week-avg {
+  font-weight: 700;
+}
+
+.week-unit {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.week-days,
+.week-empty {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.week-days {
+  min-width: 3.6em;
+  text-align: right;
 }

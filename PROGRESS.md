@@ -8,7 +8,7 @@ Milestone status and running notes. Each milestone session updates its own secti
 | M1 — Data layer + Today log | done (2026-12-05); phone check pending |
 | M2 — Saved foods + fast Add sheet | done (2026-12-05); phone check pending |
 | M3 — Recipes | done (2026-12-05); phone check pending |
-| M4 — History | not started |
+| M4 — History | done (2026-12-05); phone check pending |
 | M5 — Weight | not started |
 | M6 — Settings, backup, polish | not started |
 | M6b — Mascot | not started |
@@ -116,7 +116,7 @@ Milestone status and running notes. Each milestone session updates its own secti
 - Over goal, the ring fills in a warm honey color (`--over`) and the center reads "N over"; the screen-reader label says "Over by N". Over-goal never uses red. The reddish `--error` color is only for form errors.
 - `createdAt` timestamps strictly increase within a session, so entries made in the same millisecond still list in the order they were logged.
 - The day being viewed lives in the hash, and stepping between days uses `replaceRoute`, so it doesn't add a history entry per day. The tab bar's Today link always returns to today. The Add sheet logs to the day that was showing when it opened, even if midnight passes while it's open.
-- Date picker: an invisible native `<input type="date">` sits over the heading. On iOS a tap opens the system picker; on desktop the picker indicator is stretched over the input. M4 replaces this with the History calendar.
+- Date picker: an invisible native `<input type="date">` sits over the heading. On iOS a tap opens the system picker; on desktop the picker indicator is stretched over the input. (M4 replaced this with a link to the History calendar.)
 - No toast after a quick add, because the new row appears right away. The toast is used for delete + Undo.
 - If IndexedDB can't open at all, the app shows a short "Kalo can't open its storage" message instead of a blank screen.
 
@@ -266,3 +266,55 @@ Milestone status and running notes. Each milestone session updates its own secti
 7. Duplicate → the editor shows "… (copy)" at the top. Archive it → Undo; archive again → Archived list → Restore.
 8. Notes field: typing doesn't zoom the page; the sheet stays above the keyboard.
 9. Dark mode: Recipes list, editor, ingredient panels, Recipe tag.
+
+### M4 — History (done 2026-12-05)
+
+**Built:**
+- **Calendar math** (`src/lib/dates.ts`, all local-day, DST-safe): `MonthKey` (`YYYY-MM`), `isValidMonthKey`, `monthOf`, `addMonths` (across years), `daysInMonth`, `firstDayOfMonth`/`lastDayOfMonth`, `weekday`, `startOfWeek(key, weekStartsOn)`, `formatMonth` ("December 2026"), `formatFullDate` ("Saturday, December 5, 2026"), `formatDayRange` ("Nov 29 – Dec 5", "Dec 6 – 12", "Dec 27 – Jan 2").
+- `src/lib/calendar.ts` (pure): `WEEK_STARTS_ON` (0 = Sunday), `monthGrid(month)` → 4–6 week rows of `{date, inMonth}` padded with the neighbouring months' days, `gridRange`, `weekdayLabels`, `dayStatus(total, goal)` → `none | under | over`, `weeklyAverages(weeks, totals)` → `{from, to, loggedDays, average}` per row.
+- **Repo**: `getDayTotals(from, to)` → `Map<DateKey, number>` from one `where('date').between(from, to, true, true)` query (days with no entries are absent; each day sums rounded entries like `dayTotal`). Hook `useDayTotals(from, to)`. No schema change.
+- **History screen** (`src/screens/History.tsx`), route `#/history/YYYY-MM[/YYYY-MM-DD]`: the month, plus the day Today was showing. Not a tab: the tab bar keeps **Today** highlighted. Layout:
+  - Top row: "‹ Wed, Nov 11" back pill (returns to the day you came from, or today) and a "This month" pill when away from the current month.
+  - Month title with ‹ › (› is disabled on the current month; future months can't be opened, a future month in the URL falls back to this month).
+  - Grid (S M T W T F S): each past/today day is a 49×52 button with a dot under the number: green = at or under goal, honey (`--over`) = over goal, no dot = nothing logged. Today = filled green circle; the day you came from = green ring. Leading/trailing days from the neighbouring months are dimmed but still tappable and show their dots. **Future days are inert** (plain dimmed numbers, no dot). Each button has a full label, e.g. "Saturday, November 21, 2026, 2,400 calories, over goal".
+  - Legend (At or under goal · Over goal · Not logged) and "Days are compared with your current goal of N."
+  - **Weekly average** card: one row per grid week, "Nov 29 – Dec 5 · 1,916 cal · 6 days"; a week with nothing logged says "Not logged", a week that hasn't started says "Coming up".
+- **Tap a day** → Today for that date (`#/today/YYYY-MM-DD`; today itself → `#/today`), fully editable as before.
+- **Today heading**: the invisible native date input is gone; an invisible link over the heading (`aria-label` "Open calendar, November 2026") opens `#/history/<month>/<day>`.
+- `app.tsx`: routes are now a table `{screen, tab}`, so a non-tab route (History) can mark a tab active.
+- Tests: 162 in total (+28). `tests/calendar.test.ts`: month keys, month lengths incl. leap years, `startOfWeek` (Sunday/Monday), formatters, grids for Dec 2026 (padding), Feb 2026 (4 rows), May 2026 (6 rows), the DST months (Mar 8 / Nov 1, 2026 in New York), Jan 2027 and Feb 2024 (year boundaries), Monday-start grid, `dayStatus`, `weeklyAverages` (logged days only, weeks across month edges, 0-cal days count), `getDayTotals` (inclusive range, rounding, empty/reversed range, bad keys). `tests/history.test.tsx`: Today heading → History on the viewed month with under/over/none states and the selected day, today marked + future days inert + › disabled, future month in the URL, month navigation + This month, year boundary, tap a day → editable Today, tap today → `#/today`, back pill, weekly averages (incl. Coming up / Not logged), current goal applied to past days.
+
+**Decisions / deviations:**
+- **Weeks start on Sunday** (US convention; matches iOS Calendar in the US). `monthGrid` takes `weekStartsOn` if that ever changes.
+- **Weekly average = mean calories over the days in that week with at least one entry**, so unlogged days don't drag it down. A day logged at 0 cal counts as logged. Weeks are the grid rows (Sun–Sat) and **include their days from the neighbouring month**, so a week crossing a month edge shows the same average in both months. Exact average, rounded for display. Averages aren't colored (no under/over judgement on a week).
+- **Goal per day**: there's no goal history, so every day — past ones too — is compared with the **current** goal from Settings. The screen says so under the legend. At exactly the goal counts as "at or under".
+- **Not logged** shows no dot in the grid (an empty day), only a faint ring in the legend, so the calendar stays calm.
+- Route carries the day you came from so the back pill can return there and the grid can mark it. Today → History pushes a history entry (a real link); month changes, back and tapping a day use `replaceRoute`, so History acts like a page over Today and doesn't pile up history entries.
+- Future months are blocked (› disabled; URL clamped), since they'd contain only inert days. No lower limit going back.
+- **Add sheet "Copy from another day" keeps its native date input** (M2). It's a field inside a sheet, where the system picker fits better than a full month grid; out of M4's scope.
+
+**Known issues:**
+- Tapping the Today heading while the Edit sheet is still sliding closed does nothing (the closing sheet's backdrop still takes the tap for ~200 ms). Same as any other control behind a closing sheet; tap again.
+- When today falls in a trailing/leading row (e.g. Dec 5 shown under November), its filled circle is dimmed like the other outside-month days.
+- The browser pane still logs the M0 service-worker "error when fetching the script" message; unrelated.
+- `CLAUDE.md` code map not updated (blocked for milestone sessions) — lines below.
+
+**Verified on the PC:** `npm run lint`, `npm test` (162 passing) and `npm run build` pass. In the browser pane (production build via `npm run preview`, 390×844), with entries on 9 days in Nov/Dec and a goal of 1,800:
+- From Today on Wed Nov 11 (2,600, over) the heading opened `#/history/2026-11/2026-11-11`: November 2026, Nov 11 ringed, green dots on 1,650/1,750/1,400 days, honey dots on 2,300/1,900/2,600 days, no dots on empty days, Dec 1–5 dimmed with their dots, Dec 5 (today) filled. Weekly averages Nov 1–7 1,975 (2 days), Nov 8–14 2,250 (2 days), Nov 15–21 Not logged, Nov 22–28 1,750 (1 day), Nov 29 – Dec 5 1,916 (6 days) — all match hand math.
+- › to December: › disabled, Dec 6 onwards inert, later weeks "Coming up". Light and dark both checked.
+- Tapped Dec 2 → Today Wed, Dec 2; edited the entry to 2 servings (3,200) → back in History Dec 2 now reads "3,200 calories, over goal". Back pill returned to `#/today/2026-12-02`. Cells are 49×52 px; no horizontal overflow at 390 px.
+- Test entries were removed afterwards.
+
+**For the organizer — `CLAUDE.md` code map lines to add:**
+- History (M4): `dates.ts` month helpers (`MonthKey`, `isValidMonthKey`, `monthOf`, `addMonths`, `daysInMonth`, `first/lastDayOfMonth`, `weekday`, `startOfWeek`, `formatMonth`, `formatFullDate`, `formatDayRange`). `src/lib/calendar.ts`: `monthGrid` (Sunday-first, 4–6 rows with neighbouring days), `gridRange`, `weekdayLabels`, `dayStatus`, `weeklyAverages`. Repo: `getDayTotals(from, to)` → `Map` (one `date`-index range query), hook `useDayTotals`.
+- Screens (M4): `History` at `#/history/YYYY-MM[/YYYY-MM-DD]` (month + the day Today came from); not a tab — `app.tsx` `ROUTES` maps each route to `{screen, tab}`. Today's heading is a link there (`.day-heading-link`).
+
+**Check on the phone:**
+1. On Today, tap the date heading: History opens on that month, with that day ringed and Today still highlighted in the tab bar.
+2. Days with entries have a dot: green at/under goal, honey over goal (calm, no red). Empty days have no dot. Today is a filled green circle; future days are faded and do nothing when tapped.
+3. ‹ / › move between months (› stops at this month); "This month" jumps back. Go back past January into last year.
+4. Tap a past day: Today opens on it. Edit or add an entry there, open History again: the dot updates.
+5. The "‹ <day>" button at the top returns to the day you came from.
+6. Weekly average: each week shows calories per logged day and how many days were logged; check one week by hand.
+7. Every day cell is easy to hit with a thumb; nothing is cut off at the sides.
+8. Dark mode: calendar, dots, legend and weekly list are readable.

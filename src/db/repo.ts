@@ -5,7 +5,7 @@
 // underlying data changes (Dexie liveQuery), so screens never have to refresh by hand.
 import { liveQuery } from 'dexie';
 import { useEffect, useState } from 'preact/hooks';
-import { dayTotal, recipePerServing } from '../lib/calories';
+import { dayTotal, entryCalories, recipePerServing } from '../lib/calories';
 import { isValidDateKey, type DateKey } from '../lib/dates';
 import { isMeal } from '../lib/meals';
 import type { Loggable } from '../lib/foodPicker';
@@ -184,6 +184,24 @@ export async function listEntriesForDate(date: DateKey): Promise<LogEntry[]> {
 
 export async function getDayTotal(date: DateKey): Promise<number> {
   return dayTotal(await listEntriesForDate(date));
+}
+
+/**
+ * Calories per logged day for every day from `from` to `to` (inclusive), in one range query on the
+ * `date` index (History's month grid). Days with no entries are absent from the map; a day whose
+ * entries add up to 0 is present with 0. Each day sums rounded entries, like `dayTotal`.
+ */
+export async function getDayTotals(from: DateKey, to: DateKey): Promise<Map<DateKey, number>> {
+  if (!isValidDateKey(from) || !isValidDateKey(to)) {
+    throw new RangeError(`Invalid date range: ${from} – ${to}`);
+  }
+  const totals = new Map<DateKey, number>();
+  if (from > to) return totals;
+  const entries = await db.logEntries.where('date').between(from, to, true, true).toArray();
+  for (const entry of entries) {
+    totals.set(entry.date, (totals.get(entry.date) ?? 0) + entryCalories(entry));
+  }
+  return totals;
 }
 
 /** Hard-delete several entries at once (Undo for "copy from another day"). */
@@ -661,6 +679,11 @@ export function useSettingsState(): Live<SettingsState> {
 
 export function useDayEntries(date: DateKey): LogEntry[] | undefined {
   return useLive(() => listEntriesForDate(date), [date]).data;
+}
+
+/** Live per-day totals for a date range (see getDayTotals). */
+export function useDayTotals(from: DateKey, to: DateKey): Map<DateKey, number> | undefined {
+  return useLive(() => getDayTotals(from, to), [from, to]).data;
 }
 
 export function useFoods(archived = false): Food[] | undefined {

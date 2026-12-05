@@ -8,6 +8,7 @@ import { SettingsContext } from './lib/appSettings';
 import { useHashRoute } from './lib/router';
 import { FirstRun } from './screens/FirstRun';
 import { Foods } from './screens/Foods';
+import { History } from './screens/History';
 import { Settings } from './screens/Settings';
 import { Today } from './screens/Today';
 import { Weight } from './screens/Weight';
@@ -17,23 +18,27 @@ export interface ScreenProps {
   params: string[];
 }
 
-const SCREENS: Record<TabId, ComponentType<ScreenProps>> = {
-  today: Today,
-  foods: Foods,
-  weight: Weight,
-  settings: Settings,
-};
-
-function isTab(name: string): name is TabId {
-  return Object.hasOwn(SCREENS, name);
+interface RouteDef {
+  screen: ComponentType<ScreenProps>;
+  /** The tab shown as active (History lives under Today). */
+  tab: TabId;
 }
+
+const ROUTES: Record<string, RouteDef> = {
+  today: { screen: Today, tab: 'today' },
+  history: { screen: History, tab: 'today' },
+  foods: { screen: Foods, tab: 'foods' },
+  weight: { screen: Weight, tab: 'weight' },
+  settings: { screen: Settings, tab: 'settings' },
+};
 
 export function App() {
   const settingsState = useSettingsState();
   const route = useHashRoute();
   // Unknown routes fall back to Today.
-  const tab: TabId = isTab(route.name) ? route.name : 'today';
-  const ScreenComponent = SCREENS[tab];
+  const known = Object.hasOwn(ROUTES, route.name);
+  const name = known ? route.name : 'today';
+  const { screen: ScreenComponent, tab } = ROUTES[name];
 
   // On navigation (not first load): start the new screen at the top and move focus to its
   // title so screen readers announce it.
@@ -45,7 +50,7 @@ export function App() {
     }
     window.scrollTo(0, 0);
     document.querySelector<HTMLElement>('.screen-title')?.focus({ preventScroll: true });
-  }, [tab]);
+  }, [name]);
 
   if (settingsState.error) return <StorageError />;
   // Still opening the database (a few ms): show the plain background.
@@ -54,7 +59,7 @@ export function App() {
 
   return (
     <SettingsContext.Provider value={settingsState.data.settings}>
-      <ScreenComponent params={tab === route.name ? route.params : []} />
+      <ScreenComponent params={known ? route.params : []} />
       <TabBar active={tab} />
       <ToastHost />
     </SettingsContext.Provider>
