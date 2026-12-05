@@ -33,7 +33,7 @@ Kalo is an offline-first iPhone PWA calorie + weight tracker. **`PROJECT.md` is 
 
 Deploy: pushing to `main` runs `.github/workflows/deploy.yml` (lint → test → build → GitHub Pages).
 
-## Code map (M0)
+## Code map
 
 - `src/app.tsx` — tab shell; maps hash routes to screens. `src/lib/router.ts` — hash router (`parseHash`, `href`, `navigate`, `useHashRoute`). Add new routes in `app.tsx`.
 - `src/lib/pwa.ts` — service worker registration (prompt mode: updates wait for the user). `subscribePwa`/`applyUpdate` are there for the M6 update toast.
