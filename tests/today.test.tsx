@@ -55,9 +55,9 @@ describe('Today', () => {
     expect(screen.getByText('Nothing logged yet today')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
-    expect(within(dialog()).getByRole('heading').textContent).toBe('Add to Today');
+    expect(within(dialog()).getByRole('heading', { level: 2 }).textContent).toBe('Add to Today');
+    expect(document.activeElement).toBe(within(dialog()).getByRole('searchbox'));
     const calories = within(dialog()).getByLabelText('Calories');
-    expect(document.activeElement).toBe(calories);
 
     fireEvent.input(calories, { target: { value: '350' } });
     fireEvent.input(within(dialog()).getByLabelText('Name (optional)'), {
@@ -147,7 +147,9 @@ describe('Today', () => {
   it('logs to the day being viewed', async () => {
     await renderToday('#/today/2026-12-01');
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
-    expect(within(dialog()).getByRole('heading').textContent).toBe('Add to Tue, Dec 1');
+    expect(within(dialog()).getByRole('heading', { level: 2 }).textContent).toBe(
+      'Add to Tue, Dec 1',
+    );
     fireEvent.input(within(dialog()).getByLabelText('Calories'), { target: { value: '90' } });
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Add' }));
     await waitFor(async () => expect(await listEntriesForDate('2026-12-01')).toHaveLength(1));

@@ -12,6 +12,8 @@ interface SegmentedControlProps<T extends string> {
   options: readonly SegmentOption<T>[];
   value: T | undefined;
   onChange: (value: T) => void;
+  /** Keep the group label for screen readers only. */
+  hideLabel?: boolean;
 }
 
 export function SegmentedControl<T extends string>({
@@ -19,11 +21,12 @@ export function SegmentedControl<T extends string>({
   options,
   value,
   onChange,
+  hideLabel,
 }: SegmentedControlProps<T>) {
   const name = useId();
   return (
     <fieldset class="field segmented-field">
-      <legend class="field-label">{label}</legend>
+      <legend class={hideLabel ? 'visually-hidden' : 'field-label'}>{label}</legend>
       <div class="segmented">
         {options.map((option) => (
           <label key={option.value} class="segment">

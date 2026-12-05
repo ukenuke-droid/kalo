@@ -6,7 +6,7 @@ import { DaySummary } from '../components/DaySummary';
 import { EntryList } from '../components/EntryList';
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, PlusIcon } from '../components/icons';
 import { Screen } from '../components/Screen';
-import { showToast } from '../components/Toast';
+import { dismissToast, showToast } from '../components/Toast';
 import type { LogEntry } from '../db/model';
 import { deleteLogEntry, restoreLogEntry, useDayEntries } from '../db/repo';
 import { useAppSettings } from '../lib/appSettings';
@@ -48,7 +48,8 @@ export function Today({ params = [] }: TodayProps) {
   const sessionCount = useRef(0);
 
   const openAdd = () => {
-    primeKeyboard(); // must run inside the tap, for the iOS keyboard
+    primeKeyboard('text'); // must run inside the tap, so iOS opens the keyboard (search box)
+    dismissToast(); // an old "Added …" toast would sit on top of the sheet
     sessionCount.current += 1;
     setAddSession({ date, id: sessionCount.current });
   };
@@ -92,6 +93,7 @@ export function Today({ params = [] }: TodayProps) {
         session={addSession}
         showMeals={settings.showMeals}
         onClose={() => setAddSession(null)}
+        onAdjust={setEditing}
       />
       <EditEntrySheet
         entry={editing}

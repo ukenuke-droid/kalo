@@ -6,7 +6,7 @@ Milestone status and running notes. Each milestone session updates its own secti
 |---|---|
 | M0 — Scaffold & deploy | done (2026-12-05); live-URL/phone check pending first deploy |
 | M1 — Data layer + Today log | done (2026-12-05); phone check pending |
-| M2 — Saved foods + fast Add sheet | not started |
+| M2 — Saved foods + fast Add sheet | done (2026-12-05); phone check pending |
 | M3 — Recipes | not started |
 | M4 — History | not started |
 | M5 — Weight | not started |
@@ -150,3 +150,65 @@ Milestone status and running notes. Each milestone session updates its own secti
 8. Leave the app open or in the background past midnight, then come back: "Today" is now the new day, with an empty log.
 9. In Settings, change the goal and tap Save, then check the ring and Goal on Today.
 10. Dark mode: Today, both sheets and the toast are all readable.
+
+### M2 — Saved foods + fast Add sheet (done 2026-12-05)
+
+**Built:**
+- **Repo** (`src/db/repo.ts`), no schema change (version 1 already had `foods`):
+  - Foods: `createFood`, `getFood`, `updateFood`, `archiveFood` / `unarchiveFood` (soft delete only; nothing hard-deletes a food), `listFoods({ archived })` sorted by name. Text is trimmed, a blank serving label is dropped, and a missing name or bad calories throws `RangeError`.
+  - Logging: `logFood(foodId, { date, quantity, meal })` snapshots name + calories into a `sourceType: 'food'` entry and bumps `useCount`/`lastUsedAt`, in one transaction. It returns `{ entry, previous }`; `undoLog(result)` deletes the entry and puts the use stats back (only if nothing has used the food since).
+  - Add-sheet items: `listLoggables()` maps foods to the `Loggable` shape, and `logLoggable(item, …)` logs one. **For M3:** add recipes in these two functions and widen `Loggable.kind`; the lists, search and ordering then work for recipes unchanged.
+  - Copy: `copyEntries({ from, to, meal? })` copies a day (or one meal) as new entries with the same snapshots, in order. `deleteLogEntries(ids)` is its Undo.
+  - Hooks: `useFoods(archived?)`, `useLoggables()`.
+- `src/lib/foodPicker.ts` (pure, tested): `pickerSections` (Favorites → Recent by `lastUsedAt`, max 8 → the rest by `useCount`), `searchLoggables` (every query word must appear; ranked by name-starts-with, then a word starting with it, then favorites, then use), `normalizeSearch` (ignores case, accents, extra spaces). `validation.ts` gained `checkFoodName`, `NAME_MAX`, `SERVING_LABEL_MAX`.
+- `src/lib/useLongPress.ts`: long press on pointer events (450 ms; a 10 px move or a scroll cancels it; the click after a long press is swallowed).
+- Components: `SearchField` (type="search", clear button), `Checkbox`, new icons (search, star, ⋯, copy). `BottomSheet` gained a `class` prop (`sheet--tall` = full height) and `primeKeyboard(mode)` (`'text'` for the search box). `SegmentedControl` gained `hideLabel`.
+- **Foods tab** (`src/screens/Foods.tsx`): Foods | Recipes control (Recipes shows an "on the way" placeholder for M3), search, rows with name / serving label / calories and a favorite star, "+" for a new food, an empty state, and a collapsible **Archived (N)** list. Tap a row → `FoodEditorSheet` (name, calories, serving label, favorite; Save; Archive → "Archived X · Undo" toast; an archived food shows Restore instead). A search with no match offers "Create food '…'". The fields live in `FoodForm.tsx`, shared with the Add sheet.
+- **Add sheet** (`src/screens/AddSheet.tsx`, replaces the M1 one). Full height, opens with the keyboard on the search box:
+  - Search (pinned under the title) → meal picker (only when meals are on) → **Quick entry** card (optional name + calories → Add, "Save as food" checkbox) → **Favorites** → **Recent** → **More foods** → "Copy from another day".
+  - **Tap an item = log 1 serving**: the sheet closes and a toast says "Added X · Undo / Adjust" (Adjust opens the Edit entry sheet on that entry). **⋯ or a long press** opens the Adjust panel first: servings field, ½ / 1 / 1½ / 2 chips, meal (when on), live total, Add.
+  - Typing filters to one **Results** list. No match → "Create food '…'" opens a New food panel with the name filled in and calories focused; "Save and add" creates the food and logs one serving.
+  - Quick entry with "Save as food" needs a name ("Name the food to save it."); it creates the food and logs it, so it's in Recent next time. Without it, it logs a plain quick entry like M1, now with the same Undo / Adjust toast.
+  - **Copy from another day**: the date defaults to the day before the one being viewed (tap it to pick any date) and previews that day's entries. With meals on, there's an All / per-meal choice. "Copy N entries · X cal" → toast "Copied N entries to Today · Undo".
+- **Taps from Today for a usual food: 2** (+ Add → tap the food). Covered by a test and checked in the browser.
+- Tests: 102 in total (+31). `tests/foods.test.ts`: food CRUD, archive/restore, the snapshot surviving an edit and an archive, use stats, undo, ordering, search ranking, copy (all / one meal / empty day). `tests/addSheet.test.tsx`: 2-tap log + Undo, the toast's Adjust, ⋯ Adjust with 1½, long press, section order, search + Create food, quick entry + Save as food, copy with Undo, copy one meal, Foods tab create/star/search/archive/Undo/Restore, editing a food keeps logged entries, Recipes placeholder. Two M1 tests were updated for the new sheet (the search box has focus; heading level).
+
+**Decisions / deviations:**
+- **Tapping a food closes the sheet.** One food per visit is the common case, and you see the new row and totals right away. Logging several foods means reopening Add each time (2 taps each).
+- **The toast's Adjust edits the entry just logged** (the existing Edit entry sheet). ⋯ / long press adjusts *before* logging. Opening Add dismisses any old toast so it doesn't sit over the sheet.
+- **Quick entry sits above Favorites**, so it's in view with the keyboard up, and the sheet still works for a new user with no foods. While searching it's hidden unless nothing matches.
+- **Undo after "Save as food"** removes the log entry but keeps the saved food (foods are never hard-deleted; archive it in Foods if unwanted).
+- **The meal picker** (meals on) sits under the search and applies to one-tap logs, quick entry and created foods. It's preselected by time of day, as in M1. Copied entries keep their original meal.
+- **Copying doesn't count as using a food** (no `useCount`/`lastUsedAt` bump), so copying a day doesn't reshuffle Recent. **Undoing a log restores the use stats**, so a mis-tap doesn't push a food into Recent.
+- Recent is capped at 8. Favorites are ordered by use, not name. Search ignores case and accents and matches all words in any order.
+- Foods with the same name are allowed (no dedupe).
+- The keyboard's Search key only hides the keyboard; it doesn't log the top result (no surprise entries).
+- The Recipes segment is selectable and shows a placeholder rather than being disabled, so M3 only swaps the content.
+
+**Known issues:**
+- **Long press and the iOS keyboard** couldn't be tested on a phone. Long press uses pointer events, with `-webkit-touch-callout: none` on the rows. If it misfires while scrolling on iOS, the ⋯ button is the reliable path. The keyboard trick now primes a text keyboard (`primeKeyboard('text')`).
+- Toasts hide after 6 s, so a slow Undo can miss (same as M1). Archived foods can always be restored from the Archived list.
+- The browser pane still logs the M0 service-worker "error when fetching the script" message; unrelated.
+- The `CLAUDE.md` code map wasn't updated: the edit was blocked by a permission check in this session (as in M1). The M2 lines to add are under "For the organizer" below.
+
+**Verified on the PC:** `npm run lint`, `npm test` (102 passing) and `npm run build` pass. Checked with `npm run preview` in the browser pane at 390×844, in dark and light:
+- Foods: created Greek yogurt (1 cup, favorite), Banana, Turkey sandwich and Chips; starred Banana; searched "yog" (one result) and "pizza" (Create food "pizza" offered). Archived Chips → toast → Undo brought it back; archived again → it showed under Archived (1) → Restore.
+- Add from Today: the sheet opens with the search focused, then Quick entry, Favorites (Banana, Greek yogurt) and More foods. **+ Add → Banana = 2 taps**: the row appeared, totals updated, toast "Added Banana · Undo / Adjust". Undo removed it, and Banana didn't move into Recent.
+- Logged Greek yogurt → the toast's Adjust opened the Edit entry sheet. ⋯ on Turkey sandwich → 1½ → total 645 → Add. Searched "Pho" → Create food "Pho" → 520 → Save and add (logged, and now in Recent). Quick entry "Smoothie" 300 with Save as food → logged and saved to Foods.
+- Copy from another day defaulted to Yesterday and previewed its 700 cal entry; "Copy 1 entry · 700 cal" copied it to Today, and Undo removed the copy.
+- The search box stays pinned while the list scrolls. Fixed during the checks: the Archived list's disclosure arrow was missing, rows peeked out under the pinned search, and the "saved to Foods" toast text was cut off (now "Saved and added X").
+
+**For the organizer — `CLAUDE.md` code map lines to add:**
+- Foods (M2): repo has food CRUD + `archiveFood`/`unarchiveFood` (never hard-delete), `logFood` → `{entry, previous}` with `undoLog`, `copyEntries` + `deleteLogEntries`, `listLoggables`/`logLoggable` (the Add sheet's item source; M3 adds recipes there), hooks `useFoods`, `useLoggables`. `src/lib/foodPicker.ts`: `Loggable`, `pickerSections`, `searchLoggables`, `matchesSearch`. `src/lib/useLongPress.ts`.
+- Screens (M2): `Foods` (library; Foods | Recipes control with a Recipes placeholder), `FoodEditorSheet`, `FoodForm` (shared fields), `AddSheet` (search, quick entry, sections; panels Adjust / New food / Copy). Components: `SearchField`, `Checkbox`; `BottomSheet` `class` prop (`sheet--tall`) and `primeKeyboard('text')`.
+
+**Check on the phone:**
+1. Foods tab → "+": the New food sheet opens **with the keyboard up** on Name. Save a few foods and star one. Search the list.
+2. Tap a food → Archive: an "Archived … · Undo" toast; Undo brings it back. Archive it again: it shows under "Archived (1)"; tap it → Restore.
+3. Today → **+ Add**: the sheet fills the screen and **the keyboard opens on the search box**. The search box and the first favorites are visible above the keyboard.
+4. **Tap a favorite: 2 taps in total.** The sheet closes, the row appears, and the toast offers Undo / Adjust. Try Undo; log again and try Adjust.
+5. In Add, tap **⋯** on a food: the Adjust panel (½ / 1 / 1½ / 2). Then **long-press** a food row: the same panel should open, without logging and without the iOS copy/look-up menu. Scrolling the list must not trigger it.
+6. Search for a food you don't have → "Create food '…'" → enter calories → Save and add.
+7. Quick entry: name + calories + "Save as food" → Add. Open Add again: it's under Recent.
+8. Copy from another day: it defaults to yesterday; tap the date to pick another day; Copy, then Undo.
+9. Dark mode: the Foods list, the food editor, all Add sheet panels and the toasts are readable.

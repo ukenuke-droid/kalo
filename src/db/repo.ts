@@ -8,11 +8,19 @@ import { useEffect, useState } from 'preact/hooks';
 import { dayTotal } from '../lib/calories';
 import { isValidDateKey, type DateKey } from '../lib/dates';
 import { isMeal } from '../lib/meals';
-import { isValidCalories, isValidGoal, isValidQuantity } from '../lib/validation';
+import type { Loggable } from '../lib/foodPicker';
+import {
+  isValidCalories,
+  isValidGoal,
+  isValidQuantity,
+  NAME_MAX,
+  SERVING_LABEL_MAX,
+} from '../lib/validation';
 import {
   DEFAULT_SETTINGS,
   QUICK_ADD_NAME,
   SCHEMA_VERSION,
+  type Food,
   type LogEntry,
   type Meal,
   type Settings,
@@ -175,6 +183,215 @@ export async function getDayTotal(date: DateKey): Promise<number> {
   return dayTotal(await listEntriesForDate(date));
 }
 
+/** Hard-delete several entries at once (Undo for "copy from another day"). */
+export async function deleteLogEntries(ids: readonly string[]): Promise<void> {
+  await db.logEntries.bulkDelete([...ids]);
+}
+
+export interface CopyEntriesOptions {
+  from: DateKey;
+  to: DateKey;
+  /** Copy only this meal's entries. Omit to copy the whole day. */
+  meal?: Meal;
+}
+
+/**
+ * Copy a day's entries (or one meal's) onto another day as new entries, in their original order.
+ * Snapshots are copied as they are, so a food edited since then doesn't change the copy. Copying
+ * doesn't count as "using" a food (useCount/lastUsedAt stay put). Returns the new entries.
+ */
+export async function copyEntries({ from, to, meal }: CopyEntriesOptions): Promise<LogEntry[]> {
+  if (!isValidDateKey(to)) throw new RangeError(`Invalid date: ${to}`);
+  return db.transaction('rw', db.logEntries, async () => {
+    const source = (await listEntriesForDate(from)).filter((e) => !meal || e.meal === meal);
+    const copies = source.map((e): LogEntry => {
+      const now = timestamp();
+      const copy: LogEntry = { ...e, id: newId(), date: to, createdAt: now, updatedAt: now };
+      assertEntry(copy);
+      return copy;
+    });
+    await db.logEntries.bulkAdd(copies);
+    return copies;
+  });
+}
+
+// ---- foods ----
+
+export interface FoodInput {
+  name: string;
+  /** Per serving. */
+  calories: number;
+  /** Blank → none. */
+  servingLabel?: string;
+  favorite?: boolean;
+}
+
+function cleanText(text: string | undefined, max: number): string {
+  return (text ?? '').trim().replace(/\s+/g, ' ').slice(0, max);
+}
+
+function assertFood(food: Food): void {
+  if (!food.name) throw new RangeError('A food needs a name');
+  if (!isValidCalories(food.calories))
+    throw new RangeError(`Calories out of range: ${food.calories}`);
+}
+
+/** Apply a FoodInput's fields to a food (trimming text, dropping an empty serving label). */
+function withInput(food: Food, input: Partial<FoodInput>): Food {
+  const next = { ...food };
+  if (input.name !== undefined) next.name = cleanText(input.name, NAME_MAX);
+  if (input.calories !== undefined) next.calories = input.calories;
+  if (input.favorite !== undefined) next.favorite = input.favorite;
+  if ('servingLabel' in input) {
+    const label = cleanText(input.servingLabel, SERVING_LABEL_MAX);
+    if (label) next.servingLabel = label;
+    else delete next.servingLabel;
+  }
+  return next;
+}
+
+export async function createFood(input: FoodInput): Promise<Food> {
+  const now = timestamp();
+  const food = withInput(
+    {
+      id: newId(),
+      name: '',
+      calories: 0,
+      favorite: false,
+      useCount: 0,
+      createdAt: now,
+      updatedAt: now,
+      archived: false,
+    },
+    input,
+  );
+  assertFood(food);
+  await db.foods.add(food);
+  return food;
+}
+
+export async function getFood(id: string): Promise<Food | undefined> {
+  return db.foods.get(id);
+}
+
+/** Edit a food. Past log entries keep their snapshot (the snapshot rule). */
+export async function updateFood(id: string, patch: Partial<FoodInput>): Promise<Food> {
+  return db.transaction('rw', db.foods, async () => {
+    const current = await db.foods.get(id);
+    if (!current) throw new Error(`No food ${id}`);
+    const next = withInput({ ...current, updatedAt: timestamp() }, patch);
+    assertFood(next);
+    await db.foods.put(next);
+    return next;
+  });
+}
+
+async function setArchived(id: string, archived: boolean): Promise<Food> {
+  return db.transaction('rw', db.foods, async () => {
+    const current = await db.foods.get(id);
+    if (!current) throw new Error(`No food ${id}`);
+    const next = { ...current, archived, updatedAt: timestamp() };
+    await db.foods.put(next);
+    return next;
+  });
+}
+
+/** Soft delete: the food leaves the lists but its logged entries are untouched. */
+export function archiveFood(id: string): Promise<Food> {
+  return setArchived(id, true);
+}
+
+export function unarchiveFood(id: string): Promise<Food> {
+  return setArchived(id, false);
+}
+
+/** Foods sorted by name. Archived ones only with `archived: true` (then only those). */
+export async function listFoods({ archived = false } = {}): Promise<Food[]> {
+  const foods = await db.foods.toArray();
+  return foods
+    .filter((f) => f.archived === archived)
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+}
+
+export function foodToLoggable(food: Food): Loggable {
+  const item: Loggable = {
+    kind: 'food',
+    id: food.id,
+    name: food.name,
+    calories: food.calories,
+    favorite: food.favorite,
+    useCount: food.useCount,
+  };
+  if (food.servingLabel) item.servingLabel = food.servingLabel;
+  if (food.lastUsedAt) item.lastUsedAt = food.lastUsedAt;
+  return item;
+}
+
+/** Everything the Add sheet can log in one tap (M3 adds recipes here). Archived items are out. */
+export async function listLoggables(): Promise<Loggable[]> {
+  return (await listFoods()).map(foodToLoggable);
+}
+
+export interface LogItemOptions {
+  date: DateKey;
+  /** Servings; defaults to 1. */
+  quantity?: number;
+  meal?: Meal;
+}
+
+/** What logging changed, so Undo can put it all back (see undoLog). */
+export interface LogResult {
+  entry: LogEntry;
+  /** The food's use stats before this log. */
+  previous: { useCount: number; lastUsedAt?: string };
+}
+
+/**
+ * Log a saved food: snapshots its name and calories into a new entry, and bumps the food's
+ * useCount and lastUsedAt (for the Add sheet's Recent / most-used order).
+ */
+export async function logFood(foodId: string, options: LogItemOptions): Promise<LogResult> {
+  return db.transaction('rw', db.foods, db.logEntries, async () => {
+    const food = await db.foods.get(foodId);
+    if (!food) throw new Error(`No food ${foodId}`);
+    const entry = await addLogEntry({
+      date: options.date,
+      quantity: options.quantity ?? 1,
+      meal: options.meal,
+      name: food.name,
+      caloriesPerUnit: food.calories,
+      sourceType: 'food',
+      sourceId: food.id,
+    });
+    const previous: LogResult['previous'] = { useCount: food.useCount };
+    if (food.lastUsedAt) previous.lastUsedAt = food.lastUsedAt;
+    await db.foods.put({ ...food, useCount: food.useCount + 1, lastUsedAt: entry.createdAt });
+    return { entry, previous };
+  });
+}
+
+/** Log any Add-sheet item (M3: add the recipe case). */
+export function logLoggable(item: Loggable, options: LogItemOptions): Promise<LogResult> {
+  return logFood(item.id, options);
+}
+
+/**
+ * Undo a log: delete the entry and, if nothing else has used the food since, put its use stats
+ * back so a mistaken tap doesn't reorder Recent.
+ */
+export async function undoLog({ entry, previous }: LogResult): Promise<void> {
+  await db.transaction('rw', db.foods, db.logEntries, async () => {
+    await db.logEntries.delete(entry.id);
+    if (entry.sourceType !== 'food' || !entry.sourceId) return;
+    const food = await db.foods.get(entry.sourceId);
+    if (!food || food.lastUsedAt !== entry.createdAt) return;
+    const next: Food = { ...food, useCount: previous.useCount };
+    if (previous.lastUsedAt) next.lastUsedAt = previous.lastUsedAt;
+    else delete next.lastUsedAt;
+    await db.foods.put(next);
+  });
+}
+
 // ---- everything ----
 
 /** Delete every row in every table (tests; M6 "replace all" restore). */
@@ -218,4 +435,12 @@ export function useSettingsState(): Live<SettingsState> {
 
 export function useDayEntries(date: DateKey): LogEntry[] | undefined {
   return useLive(() => listEntriesForDate(date), [date]).data;
+}
+
+export function useFoods(archived = false): Food[] | undefined {
+  return useLive(() => listFoods({ archived }), [archived]).data;
+}
+
+export function useLoggables(): Loggable[] | undefined {
+  return useLive(listLoggables, []).data;
 }

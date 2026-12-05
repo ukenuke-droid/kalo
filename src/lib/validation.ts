@@ -70,3 +70,17 @@ export function entryTotalError(caloriesPerUnit: number, quantity: number): stri
     ? 'Keep one entry at 10,000 calories or less.'
     : null;
 }
+
+/** Longest food name / serving label we store (TextField's maxLength matches). */
+export const NAME_MAX = 120;
+export const SERVING_LABEL_MAX = 40;
+
+export type TextResult = { ok: true; value: string } | { ok: false; error: string };
+
+/** A saved food needs a name (a quick entry doesn't). */
+export function checkFoodName(raw: string): TextResult {
+  const value = raw.trim().replace(/\s+/g, ' ');
+  if (!value) return { ok: false, error: 'Give the food a name.' };
+  if (value.length > NAME_MAX) return { ok: false, error: 'Keep the name a bit shorter.' };
+  return { ok: true, value };
+}

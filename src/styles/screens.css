@@ -321,3 +321,237 @@
   font-size: var(--text-sm);
   font-weight: 600;
 }
+
+/* ---- Foods tab ---- */
+
+.library-switch {
+  margin-bottom: var(--space-4);
+}
+
+.library-switch .field {
+  margin-bottom: 0;
+}
+
+.food-item,
+.pick-item {
+  display: flex;
+  align-items: center;
+}
+
+.food-item .entry-row,
+.pick-item .entry-row {
+  flex: 1;
+  min-width: 0;
+}
+
+.food-list .food-item + .food-item,
+.pick-section .pick-item + .pick-item {
+  box-shadow: inset 0 1px 0 var(--border);
+}
+
+/* The base rule draws dividers on the row button; here the whole item draws them. */
+.food-list li + li .entry-row,
+.pick-section li + li .entry-row {
+  box-shadow: none;
+}
+
+.star-btn {
+  margin-right: var(--space-2);
+  color: var(--text-muted);
+}
+
+.star-btn[aria-pressed='true'] {
+  color: var(--over);
+}
+
+.archived {
+  margin-top: var(--space-6);
+}
+
+.archived-summary {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0 var(--space-1);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+.archived-summary::-webkit-details-marker {
+  display: none;
+}
+
+.archived-summary svg {
+  width: 18px;
+  height: 18px;
+  margin-left: 2px;
+  transition: transform var(--dur) var(--ease);
+}
+
+.archived[open] .archived-summary svg {
+  transform: rotate(180deg);
+}
+
+.archived-note {
+  margin: 0 var(--space-1) var(--space-3);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.archived .entry-list {
+  opacity: 0.8;
+}
+
+/* ---- Add sheet ---- */
+
+/* The search box stays put under the sheet title while the list scrolls. */
+.add-search {
+  position: sticky;
+  top: 60px;
+  z-index: 1;
+  margin-top: calc(var(--space-2) * -1);
+  padding-top: var(--space-2);
+  background: var(--surface);
+}
+
+.add-search {
+  padding-bottom: var(--space-3);
+}
+
+.add-search .search-field {
+  margin-bottom: 0;
+}
+
+.pick-section,
+.quick-entry {
+  margin-bottom: var(--space-5);
+}
+
+.pick-title {
+  padding: 0 var(--space-1) var(--space-2);
+}
+
+.pick-section .entry-list {
+  box-shadow: none;
+  border: 1px solid var(--border);
+}
+
+.pick-row {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.pick-more {
+  margin-right: var(--space-1);
+  color: var(--text-muted);
+}
+
+.pick-empty {
+  margin: var(--space-2) 0 var(--space-5);
+  text-align: center;
+}
+
+.pick-empty-title {
+  margin-bottom: var(--space-3);
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.pick-hint {
+  margin: 0 var(--space-1) var(--space-5);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.quick-entry {
+  padding: var(--space-3) var(--space-3) var(--space-1);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.quick-fields {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.quick-fields .field {
+  margin-bottom: var(--space-2);
+}
+
+.quick-fields .field-control {
+  background: var(--surface);
+}
+
+.quick-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-bottom: var(--space-2);
+}
+
+.quick-actions .check {
+  margin-bottom: 0;
+}
+
+.quick-actions .btn {
+  min-width: 96px;
+}
+
+.copy-btn {
+  margin-bottom: var(--space-2);
+}
+
+/* Add sheet sub-panels: Adjust, New food, Copy. */
+.sub-panel-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: calc(var(--space-2) * -1) 0 var(--space-3) calc(var(--space-2) * -1);
+}
+
+.sub-panel-title {
+  overflow: hidden;
+  font-size: var(--text-lg);
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sub-panel-title:focus {
+  outline: none;
+}
+
+.adjust-meta {
+  margin: 0 var(--space-1) var(--space-4);
+  color: var(--text-muted);
+}
+
+.copy-date {
+  position: relative;
+}
+
+.copy-date-label {
+  padding: 12px 0;
+  font-weight: 600;
+}
+
+.copy-preview {
+  margin-bottom: var(--space-4);
+  box-shadow: none;
+  border: 1px solid var(--border);
+}
+
+.copy-preview .entry-row {
+  min-height: 54px;
+}
+
+.copy-preview li + li {
+  box-shadow: inset 0 1px 0 var(--border);
+}

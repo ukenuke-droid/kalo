@@ -20,6 +20,8 @@ interface BottomSheetProps {
   title: string;
   /** Element to focus when the sheet opens. Defaults to the sheet itself (no keyboard). */
   initialFocus?: RefObject<HTMLElement | null>;
+  /** Extra class on the sheet, e.g. "sheet--tall" for a full-height sheet. */
+  class?: string;
   children: ComponentChildren;
 }
 
@@ -32,18 +34,18 @@ let proxyOpener: Element | null = null;
  * iOS only opens the keyboard when focus() runs inside the tap handler itself, but the sheet's
  * input doesn't exist until after the next render. So: focus an invisible input now (keyboard
  * opens), and the sheet moves focus to its real field once mounted (keyboard stays up).
- * Harmless on desktop.
+ * Harmless on desktop. `mode` picks the keypad that opens first ('text' for a search box).
  */
-export function primeKeyboard(): void {
+export function primeKeyboard(mode: 'numeric' | 'text' = 'numeric'): void {
   if (!proxyInput) {
     proxyInput = document.createElement('input');
     proxyInput.type = 'text';
-    proxyInput.inputMode = 'numeric';
     proxyInput.className = 'keyboard-proxy';
     proxyInput.tabIndex = -1;
     proxyInput.setAttribute('aria-hidden', 'true');
     document.body.append(proxyInput);
   }
+  proxyInput.inputMode = mode;
   proxyOpener = document.activeElement;
   proxyInput.focus({ preventScroll: true });
 }
@@ -78,7 +80,14 @@ function useViewportInset(active: boolean): { bottom: number; height: number | n
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-export function BottomSheet({ open, onClose, title, initialFocus, children }: BottomSheetProps) {
+export function BottomSheet({
+  open,
+  onClose,
+  title,
+  initialFocus,
+  class: extraClass,
+  children,
+}: BottomSheetProps) {
   const titleId = useId();
   const sheetRef = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<Element | null>(null);
@@ -165,7 +174,7 @@ export function BottomSheet({ open, onClose, title, initialFocus, children }: Bo
       <div class="sheet-backdrop" onClick={() => open && onCloseRef.current()} />
       <div
         ref={sheetRef}
-        class="sheet"
+        class={extraClass ? `sheet ${extraClass}` : 'sheet'}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
