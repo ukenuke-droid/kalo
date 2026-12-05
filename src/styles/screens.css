@@ -555,3 +555,121 @@
 .copy-preview li + li {
   box-shadow: inset 0 1px 0 var(--border);
 }
+
+/* ---- Recipes ---- */
+
+/* Small "Recipe" marker on Add-sheet rows. */
+.kind-tag {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  vertical-align: 1px;
+}
+
+.recipe-ingredients {
+  margin: var(--space-2) 0 var(--space-4);
+}
+
+.recipe-ingredients .pick-title:focus {
+  outline: none;
+}
+
+.recipe-empty {
+  margin-bottom: var(--space-3);
+}
+
+.ingredient-list,
+.ingredient-picker {
+  margin-bottom: var(--space-3);
+  box-shadow: none;
+  border: 1px solid var(--border);
+}
+
+.ingredient-list .entry-row,
+.ingredient-picker .entry-row {
+  min-height: 56px;
+}
+
+.ingredient-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.ingredient-actions .btn {
+  padding: 0 var(--space-3);
+}
+
+.ingredient-actions .btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+.recipe-totals {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.recipe-total dt {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.recipe-total dd {
+  margin: 2px 0 0;
+  font-size: var(--text-lg);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.recipe-total-main dd {
+  color: var(--accent);
+  font-size: 1.5rem;
+}
+
+.recipe-total small {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.field-control-area {
+  align-items: stretch;
+}
+
+.field-textarea {
+  min-height: 84px;
+  resize: vertical;
+  line-height: 1.4;
+}
+
+.field-row-even {
+  grid-template-columns: 1fr 1fr;
+}
+
+.recipe-more {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-4);
+  margin-top: var(--space-2);
+}
+
+.ingredient-picker {
+  margin-top: var(--space-3);
+}
+
+.recipe-actions {
+  grid-template-columns: 1fr 1fr;
+}

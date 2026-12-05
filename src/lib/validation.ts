@@ -84,3 +84,47 @@ export function checkFoodName(raw: string): TextResult {
   if (value.length > NAME_MAX) return { ok: false, error: 'Keep the name a bit shorter.' };
   return { ok: true, value };
 }
+
+/** A recipe needs a name. */
+export function checkRecipeName(raw: string): TextResult {
+  const value = raw.trim().replace(/\s+/g, ' ');
+  if (!value) return { ok: false, error: 'Give the recipe a name.' };
+  if (value.length > NAME_MAX) return { ok: false, error: 'Keep the name a bit shorter.' };
+  return { ok: true, value };
+}
+
+/** An ad-hoc recipe ingredient needs a name. */
+export function checkIngredientName(raw: string): TextResult {
+  const value = raw.trim().replace(/\s+/g, ' ');
+  if (!value) return { ok: false, error: 'Name the ingredient.' };
+  if (value.length > NAME_MAX) return { ok: false, error: 'Keep the name a bit shorter.' };
+  return { ok: true, value };
+}
+
+/** How many servings a recipe batch makes: more than 0 (fractions are fine). */
+export function checkBatchServings(raw: string): FieldResult {
+  const value = parseNumber(raw);
+  if (raw.trim() === '') return { ok: false, error: 'Enter how many servings it makes.' };
+  if (value === null) return { ok: false, error: 'Use numbers only, like 4 or 2.5.' };
+  if (!isValidQuantity(value)) return { ok: false, error: 'Servings need to be more than 0.' };
+  return { ok: true, value };
+}
+
+/** How much of an ingredient goes in: more than 0. */
+export function checkIngredientQuantity(raw: string): FieldResult {
+  const value = parseNumber(raw);
+  if (raw.trim() === '') return { ok: false, error: 'Enter how much goes in.' };
+  if (value === null) return { ok: false, error: 'Use numbers only, like 1 or 2.5.' };
+  if (!isValidQuantity(value)) return { ok: false, error: 'The amount needs to be more than 0.' };
+  return { ok: true, value };
+}
+
+/** Message when one serving of a recipe is more than one entry allows; otherwise null. */
+export function perServingError(perServing: number): string | null {
+  return perServing > LIMITS.caloriesMax
+    ? 'One serving is over 10,000 calories. Split the batch into more servings.'
+    : null;
+}
+
+/** Longest recipe note we store. */
+export const NOTES_MAX = 2000;

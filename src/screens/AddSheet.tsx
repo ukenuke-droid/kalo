@@ -6,16 +6,18 @@
 // servings first. A search with no results offers "Create food '…'". At the bottom: copy from
 // another day.
 //
-// Items are `Loggable`s (lib/foodPicker.ts), so M3's recipes slot into the same lists.
+// Items are `Loggable`s (lib/foodPicker.ts): saved foods and recipes share the same lists; a
+// recipe only gets a small "Recipe" tag.
 import type { ComponentChildren, RefObject } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { BottomSheet } from '../components/BottomSheet';
 import { Checkbox } from '../components/Checkbox';
-import { ChevronLeftIcon, CopyIcon, MoreIcon } from '../components/icons';
+import { CopyIcon, MoreIcon } from '../components/icons';
 import { NumberField } from '../components/NumberField';
 import { SearchField } from '../components/SearchField';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { TextField } from '../components/TextField';
+import { SubPanel } from '../components/SubPanel';
 import { showToast } from '../components/Toast';
 import { MEALS, QUICK_ADD_NAME, type LogEntry, type Meal } from '../db/model';
 import {
@@ -201,7 +203,7 @@ function AddContent({ date, showMeals, searchRef, onClose, onAdjust }: AddConten
       <div class="add-search">
         <SearchField
           label="Search foods"
-          placeholder="Search foods"
+          placeholder="Search foods & recipes"
           value={query}
           onValue={setQuery}
           inputRef={searchRef}
@@ -295,8 +297,8 @@ function PickList({ query, onLog, onAdjust, onCreate, quickEntry }: PickListProp
       {quickEntry}
       {items.length === 0 && (
         <p class="pick-hint">
-          Foods you save show up here, ready to log in one tap. Check “Save as food” above, or add
-          them in the Foods tab.
+          Foods and recipes you save show up here, ready to log in one tap. Check “Save as food”
+          above, or add them in the Foods tab.
         </p>
       )}
       <PickSection title="Favorites" items={favorites} onLog={onLog} onAdjust={onAdjust} />
@@ -349,7 +351,10 @@ function PickRow({
     <li class="pick-item">
       <button type="button" class="entry-row pick-row" onClick={() => onLog(item)} {...longPress}>
         <span class="entry-name">{item.name}</span>
-        <span class="entry-detail">{item.servingLabel ?? '1 serving'}</span>
+        <span class="entry-detail">
+          {item.kind === 'recipe' && <span class="kind-tag">Recipe</span>}
+          {item.servingLabel ?? '1 serving'}
+        </span>
         <span class="entry-cal">
           {formatCalories(item.calories)} <small>cal</small>
         </span>
@@ -430,39 +435,6 @@ function QuickEntry({ onAdd }: { onAdd: (input: QuickInput) => Promise<void> }) 
 }
 
 // ---- sub-panels ----
-
-function SubPanel({
-  title,
-  onBack,
-  children,
-}: {
-  title: string;
-  onBack: () => void;
-  children: ComponentChildren;
-}) {
-  const panelRef = useRef<HTMLDivElement>(null);
-  const headingRef = useRef<HTMLHeadingElement>(null);
-  // Move focus into the panel (unless a field in it already took focus) so keyboard and
-  // screen-reader users land on it.
-  useEffect(() => {
-    if (!panelRef.current?.contains(document.activeElement)) {
-      headingRef.current?.focus({ preventScroll: true });
-    }
-  }, []);
-  return (
-    <div class="sub-panel" ref={panelRef}>
-      <div class="sub-panel-header">
-        <button type="button" class="icon-btn" aria-label="Back" onClick={onBack}>
-          <ChevronLeftIcon />
-        </button>
-        <h3 ref={headingRef} class="sub-panel-title" tabIndex={-1}>
-          {title}
-        </h3>
-      </div>
-      {children}
-    </div>
-  );
-}
 
 function CreateFoodForm({
   name,

@@ -1,12 +1,12 @@
 // Ordering and search for the Add sheet (PROJECT.md §5.2). Pure functions over "loggable" items,
-// so the sheet doesn't care whether an item is a saved food or (from M3) a recipe.
+// so the sheet doesn't care whether an item is a saved food or a recipe.
 
 /**
- * Something the Add sheet can log in one tap. M2 only has foods; M3 adds `'recipe'` (map a
- * Recipe to one of these with its per-serving calories) and every list below just works.
+ * Something the Add sheet can log in one tap: a saved food, or a recipe (with its per-serving
+ * calories). Foods and recipes share every list, search and ordering rule.
  */
 export interface Loggable {
-  kind: 'food';
+  kind: 'food' | 'recipe';
   id: string;
   name: string;
   /** Calories for one serving. */

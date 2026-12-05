@@ -5,7 +5,7 @@
 // underlying data changes (Dexie liveQuery), so screens never have to refresh by hand.
 import { liveQuery } from 'dexie';
 import { useEffect, useState } from 'preact/hooks';
-import { dayTotal } from '../lib/calories';
+import { dayTotal, recipePerServing } from '../lib/calories';
 import { isValidDateKey, type DateKey } from '../lib/dates';
 import { isMeal } from '../lib/meals';
 import type { Loggable } from '../lib/foodPicker';
@@ -14,6 +14,7 @@ import {
   isValidGoal,
   isValidQuantity,
   NAME_MAX,
+  NOTES_MAX,
   SERVING_LABEL_MAX,
 } from '../lib/validation';
 import {
@@ -23,6 +24,8 @@ import {
   type Food,
   type LogEntry,
   type Meal,
+  type Recipe,
+  type RecipeIngredient,
   type Settings,
 } from './model';
 import { db } from './schema';
@@ -327,9 +330,10 @@ export function foodToLoggable(food: Food): Loggable {
   return item;
 }
 
-/** Everything the Add sheet can log in one tap (M3 adds recipes here). Archived items are out. */
+/** Everything the Add sheet can log in one tap: foods and recipes. Archived items are out. */
 export async function listLoggables(): Promise<Loggable[]> {
-  return (await listFoods()).map(foodToLoggable);
+  const [foods, recipes] = await Promise.all([listFoods(), listRecipes()]);
+  return [...foods.map(foodToLoggable), ...recipes.map(recipeToLoggable)];
 }
 
 export interface LogItemOptions {
@@ -342,7 +346,7 @@ export interface LogItemOptions {
 /** What logging changed, so Undo can put it all back (see undoLog). */
 export interface LogResult {
   entry: LogEntry;
-  /** The food's use stats before this log. */
+  /** The food's (or recipe's) use stats before this log. */
   previous: { useCount: number; lastUsedAt?: string };
 }
 
@@ -370,25 +374,247 @@ export async function logFood(foodId: string, options: LogItemOptions): Promise<
   });
 }
 
-/** Log any Add-sheet item (M3: add the recipe case). */
+/** Log any Add-sheet item: a food or a recipe serving. */
 export function logLoggable(item: Loggable, options: LogItemOptions): Promise<LogResult> {
-  return logFood(item.id, options);
+  return item.kind === 'recipe' ? logRecipe(item.id, options) : logFood(item.id, options);
 }
 
 /**
- * Undo a log: delete the entry and, if nothing else has used the food since, put its use stats
- * back so a mistaken tap doesn't reorder Recent.
+ * Undo a log: delete the entry and, if nothing else has used the food (or recipe) since, put its
+ * use stats back so a mistaken tap doesn't reorder Recent.
  */
 export async function undoLog({ entry, previous }: LogResult): Promise<void> {
-  await db.transaction('rw', db.foods, db.logEntries, async () => {
+  await db.transaction('rw', db.foods, db.recipes, db.logEntries, async () => {
     await db.logEntries.delete(entry.id);
-    if (entry.sourceType !== 'food' || !entry.sourceId) return;
-    const food = await db.foods.get(entry.sourceId);
-    if (!food || food.lastUsedAt !== entry.createdAt) return;
-    const next: Food = { ...food, useCount: previous.useCount };
-    if (previous.lastUsedAt) next.lastUsedAt = previous.lastUsedAt;
-    else delete next.lastUsedAt;
-    await db.foods.put(next);
+    if (!entry.sourceId) return;
+    if (entry.sourceType === 'food') {
+      const food = await db.foods.get(entry.sourceId);
+      if (food?.lastUsedAt === entry.createdAt) await db.foods.put(withUseStats(food, previous));
+    } else if (entry.sourceType === 'recipe') {
+      const recipe = await db.recipes.get(entry.sourceId);
+      if (recipe?.lastUsedAt === entry.createdAt) {
+        await db.recipes.put(withUseStats(recipe, previous));
+      }
+    }
+  });
+}
+
+function withUseStats<T extends Food | Recipe>(item: T, stats: LogResult['previous']): T {
+  const next: T = { ...item, useCount: stats.useCount };
+  if (stats.lastUsedAt) next.lastUsedAt = stats.lastUsedAt;
+  else delete next.lastUsedAt;
+  return next;
+}
+
+// ---- recipes ----
+
+export interface IngredientInput {
+  /** The saved food it came from (its name and calories are copied in when added). */
+  foodId?: string;
+  name: string;
+  /** Calories per one unit. */
+  calories: number;
+  /** How many units go in. */
+  quantity: number;
+}
+
+export interface RecipeInput {
+  name: string;
+  ingredients: IngredientInput[];
+  /** How many servings the batch makes. */
+  servings: number;
+  /** Blank → none. */
+  servingLabel?: string;
+  /** Blank → none. */
+  notes?: string;
+  favorite?: boolean;
+}
+
+function cleanNotes(text: string | undefined): string {
+  return (text ?? '').replace(/\r\n?/g, '\n').trim().slice(0, NOTES_MAX);
+}
+
+function cleanIngredient(input: IngredientInput): RecipeIngredient {
+  const ingredient: RecipeIngredient = {
+    name: cleanText(input.name, NAME_MAX),
+    calories: input.calories,
+    quantity: input.quantity,
+  };
+  if (input.foodId) ingredient.foodId = input.foodId;
+  return ingredient;
+}
+
+function assertRecipe(recipe: Recipe): void {
+  if (!recipe.name) throw new RangeError('A recipe needs a name');
+  if (!isValidQuantity(recipe.servings)) {
+    throw new RangeError(`Invalid servings: ${recipe.servings}`);
+  }
+  for (const i of recipe.ingredients) {
+    if (!i.name) throw new RangeError('An ingredient needs a name');
+    if (!isValidCalories(i.calories)) throw new RangeError(`Calories out of range: ${i.calories}`);
+    if (!isValidQuantity(i.quantity)) throw new RangeError(`Invalid quantity: ${i.quantity}`);
+  }
+  if (!isValidCalories(recipePerServing(recipe.ingredients, recipe.servings))) {
+    throw new RangeError('One serving is over 10,000 calories');
+  }
+}
+
+/** Apply a RecipeInput's fields to a recipe (trimming text, dropping empty optional fields). */
+function withRecipeInput(recipe: Recipe, input: Partial<RecipeInput>): Recipe {
+  const next = { ...recipe };
+  if (input.name !== undefined) next.name = cleanText(input.name, NAME_MAX);
+  if (input.servings !== undefined) next.servings = input.servings;
+  if (input.favorite !== undefined) next.favorite = input.favorite;
+  if (input.ingredients !== undefined) next.ingredients = input.ingredients.map(cleanIngredient);
+  if ('servingLabel' in input) {
+    const label = cleanText(input.servingLabel, SERVING_LABEL_MAX);
+    if (label) next.servingLabel = label;
+    else delete next.servingLabel;
+  }
+  if ('notes' in input) {
+    const notes = cleanNotes(input.notes);
+    if (notes) next.notes = notes;
+    else delete next.notes;
+  }
+  return next;
+}
+
+export async function createRecipe(input: RecipeInput): Promise<Recipe> {
+  const now = timestamp();
+  const recipe = withRecipeInput(
+    {
+      id: newId(),
+      name: '',
+      ingredients: [],
+      servings: 1,
+      favorite: false,
+      useCount: 0,
+      createdAt: now,
+      updatedAt: now,
+      archived: false,
+    },
+    input,
+  );
+  assertRecipe(recipe);
+  await db.recipes.add(recipe);
+  return recipe;
+}
+
+export async function getRecipe(id: string): Promise<Recipe | undefined> {
+  return db.recipes.get(id);
+}
+
+/** Edit a recipe. Past log entries keep their snapshot (the snapshot rule). */
+export async function updateRecipe(id: string, patch: Partial<RecipeInput>): Promise<Recipe> {
+  return db.transaction('rw', db.recipes, async () => {
+    const current = await db.recipes.get(id);
+    if (!current) throw new Error(`No recipe ${id}`);
+    const next = withRecipeInput({ ...current, updatedAt: timestamp() }, patch);
+    assertRecipe(next);
+    await db.recipes.put(next);
+    return next;
+  });
+}
+
+async function setRecipeArchived(id: string, archived: boolean): Promise<Recipe> {
+  return db.transaction('rw', db.recipes, async () => {
+    const current = await db.recipes.get(id);
+    if (!current) throw new Error(`No recipe ${id}`);
+    const next = { ...current, archived, updatedAt: timestamp() };
+    await db.recipes.put(next);
+    return next;
+  });
+}
+
+/** Soft delete: the recipe leaves the lists but its logged entries are untouched. */
+export function archiveRecipe(id: string): Promise<Recipe> {
+  return setRecipeArchived(id, true);
+}
+
+export function unarchiveRecipe(id: string): Promise<Recipe> {
+  return setRecipeArchived(id, false);
+}
+
+/** Recipes sorted by name. Archived ones only with `archived: true` (then only those). */
+export async function listRecipes({ archived = false } = {}): Promise<Recipe[]> {
+  const recipes = await db.recipes.toArray();
+  return recipes
+    .filter((r) => r.archived === archived)
+    .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+}
+
+/** "Turkey chili" → "Turkey chili (copy)", then "(copy 2)", "(copy 3)"… if those are taken. */
+export function copyName(name: string, taken: ReadonlySet<string>): string {
+  const base = name.replace(/ \(copy(?: \d+)?\)$/, '');
+  const fit = (suffix: string) => `${base.slice(0, NAME_MAX - suffix.length)}${suffix}`;
+  let candidate = fit(' (copy)');
+  for (let n = 2; taken.has(candidate.toLowerCase()); n++) candidate = fit(` (copy ${n})`);
+  return candidate;
+}
+
+/**
+ * Copy a recipe for a variation: same ingredients, servings, label and notes under a new name
+ * ("… (copy)"). The copy starts fresh: not a favorite, never used, not archived.
+ */
+export async function duplicateRecipe(id: string): Promise<Recipe> {
+  return db.transaction('rw', db.recipes, async () => {
+    const source = await db.recipes.get(id);
+    if (!source) throw new Error(`No recipe ${id}`);
+    const taken = new Set((await db.recipes.toArray()).map((r) => r.name.toLowerCase()));
+    const now = timestamp();
+    const copy: Recipe = {
+      ...source,
+      id: newId(),
+      name: copyName(source.name, taken),
+      ingredients: source.ingredients.map((i) => ({ ...i })),
+      favorite: false,
+      useCount: 0,
+      createdAt: now,
+      updatedAt: now,
+      archived: false,
+    };
+    delete copy.lastUsedAt;
+    assertRecipe(copy);
+    await db.recipes.add(copy);
+    return copy;
+  });
+}
+
+export function recipeToLoggable(recipe: Recipe): Loggable {
+  const item: Loggable = {
+    kind: 'recipe',
+    id: recipe.id,
+    name: recipe.name,
+    calories: recipePerServing(recipe.ingredients, recipe.servings),
+    favorite: recipe.favorite,
+    useCount: recipe.useCount,
+  };
+  if (recipe.servingLabel) item.servingLabel = recipe.servingLabel;
+  if (recipe.lastUsedAt) item.lastUsedAt = recipe.lastUsedAt;
+  return item;
+}
+
+/**
+ * Log servings of a recipe: snapshots its name and per-serving calories into a new
+ * `sourceType: 'recipe'` entry, and bumps the recipe's useCount and lastUsedAt.
+ */
+export async function logRecipe(recipeId: string, options: LogItemOptions): Promise<LogResult> {
+  return db.transaction('rw', db.recipes, db.logEntries, async () => {
+    const recipe = await db.recipes.get(recipeId);
+    if (!recipe) throw new Error(`No recipe ${recipeId}`);
+    const entry = await addLogEntry({
+      date: options.date,
+      quantity: options.quantity ?? 1,
+      meal: options.meal,
+      name: recipe.name,
+      caloriesPerUnit: recipePerServing(recipe.ingredients, recipe.servings),
+      sourceType: 'recipe',
+      sourceId: recipe.id,
+    });
+    const previous: LogResult['previous'] = { useCount: recipe.useCount };
+    if (recipe.lastUsedAt) previous.lastUsedAt = recipe.lastUsedAt;
+    await db.recipes.put({ ...recipe, useCount: recipe.useCount + 1, lastUsedAt: entry.createdAt });
+    return { entry, previous };
   });
 }
 
@@ -439,6 +665,10 @@ export function useDayEntries(date: DateKey): LogEntry[] | undefined {
 
 export function useFoods(archived = false): Food[] | undefined {
   return useLive(() => listFoods({ archived }), [archived]).data;
+}
+
+export function useRecipes(archived = false): Recipe[] | undefined {
+  return useLive(() => listRecipes({ archived }), [archived]).data;
 }
 
 export function useLoggables(): Loggable[] | undefined {

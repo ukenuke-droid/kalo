@@ -7,7 +7,7 @@ Milestone status and running notes. Each milestone session updates its own secti
 | M0 — Scaffold & deploy | done (2026-12-05); live-URL/phone check pending first deploy |
 | M1 — Data layer + Today log | done (2026-12-05); phone check pending |
 | M2 — Saved foods + fast Add sheet | done (2026-12-05); phone check pending |
-| M3 — Recipes | not started |
+| M3 — Recipes | done (2026-12-05); phone check pending |
 | M4 — History | not started |
 | M5 — Weight | not started |
 | M6 — Settings, backup, polish | not started |
@@ -212,3 +212,57 @@ Milestone status and running notes. Each milestone session updates its own secti
 7. Quick entry: name + calories + "Save as food" → Add. Open Add again: it's under Recent.
 8. Copy from another day: it defaults to yesterday; tap the date to pick another day; Copy, then Undo.
 9. Dark mode: the Foods list, the food editor, all Add sheet panels and the toasts are readable.
+
+### M3 — Recipes (done 2026-12-05)
+
+**Built:**
+- **Recipe math** (`src/lib/calories.ts`): `ingredientCalories`, `recipeTotal` = Σ(calories × quantity), `recipePerServing` = total / servings (0 when servings isn't > 0). All exact; rounding only for display. Validation (`src/lib/validation.ts`): `checkRecipeName`, `checkIngredientName`, `checkBatchServings` (> 0), `checkIngredientQuantity` (> 0), `perServingError` (one serving ≤ 10,000), `NOTES_MAX` (2,000). Ingredient calories reuse `checkCalories` (0–10,000).
+- **Repo** (`src/db/repo.ts`), no schema change (version 1 already had `recipes`):
+  - `createRecipe`, `getRecipe`, `updateRecipe`, `archiveRecipe` / `unarchiveRecipe` (soft delete only), `listRecipes({ archived })` by name, `duplicateRecipe` → "Name (copy)", then "(copy 2)", "(copy 3)"… (`copyName`). Every write is validated and throws `RangeError` on bad data (no name, servings ≤ 0, ingredient without a name, calories outside 0–10,000, quantity ≤ 0, one serving over 10,000).
+  - `logRecipe(id, { date, quantity, meal })` snapshots name + exact per-serving calories into a `sourceType: 'recipe'` entry and bumps `useCount`/`lastUsedAt` → `{ entry, previous }`. `undoLog` now handles recipes too (same rule as foods).
+  - `listLoggables` returns foods + recipes (`recipeToLoggable`: `kind: 'recipe'`, calories = per serving); `logLoggable` dispatches on `kind`. Hook `useRecipes(archived?)`.
+  - `Loggable.kind` is now `'food' | 'recipe'`; ordering and search are unchanged and work across both.
+- **Foods tab → Recipes** (`src/screens/Foods.tsx`): the placeholder is gone. Both segments now share one `Library` component (search, star, empty state, "Create … '<query>'", collapsible Archived list). Recipe rows show the name, "Per 1 bowl · makes 6" and per-serving calories. The header "+" makes a food or a recipe depending on the segment.
+- **Recipe editor** (`src/screens/RecipeEditorSheet.tsx`, full-height sheet): name, "Servings it makes", serving label, ingredient list, **live totals** (Whole batch + Per serving), notes (textarea), favorite. Ingredients: **From foods** (search picker reusing `searchLoggables`; tap a food → quantity field focused) or **Other** (name + calories each + quantity). Tap an ingredient to edit it or Remove. Buttons: **Log a serving** | **Save**, then **Duplicate** and **Archive** / **Restore** for an existing recipe. Archive gives an "Archived X · Undo" toast; Duplicate opens the copy in the editor with a "Made a copy: …" toast.
+- **Add sheet**: recipes appear in Favorites / Recent / the rest and in search results next to foods, with a small green "Recipe" tag before the serving label. One tap logs a serving (Undo / Adjust as for foods); ⋯ / long-press Adjust works too. Search placeholder now reads "Search foods & recipes".
+- `SubPanel` moved from `AddSheet.tsx` to `src/components/SubPanel.tsx` (used by both sheets).
+- Tests: 134 in total (+32). `tests/recipes.test.ts`: math incl. fractional quantities/servings, validation, CRUD, bad-data refusals, archive/restore, duplicate (fresh copy, no shared ingredient objects, copy naming), log + use stats, undo, **the snapshot tests** (editing a recipe, archiving it and duplicating + editing the copy leave logged entries unchanged; editing a saved food leaves recipe ingredients unchanged), recipes in loggables, logLoggable, mixed favorites/recent/rest ordering, search. `tests/recipeEditor.test.tsx`: building a recipe from a saved food + an ad-hoc ingredient with live totals, inline errors, edit/remove ingredient, Log a serving + Undo, a new recipe saved by Log a serving (and refused with no ingredients), editing in the editor keeps logged entries, duplicate, archive/Undo/restore, star + search + "Create recipe", **2-tap recipe log from Today** with the Recipe tag, and logging to a viewed past day via Adjust. The M2 "Recipes placeholder" test was removed.
+
+**Decisions / deviations:**
+- **Ingredients from saved foods snapshot the food's name and calories when added** (the `RecipeIngredient` keeps `foodId` for reference). Editing a food later never changes a recipe; to pick up new calories, edit the ingredient's calories (or remove and re-add it). The ingredient panel says so.
+- An ingredient's name and calories stay editable even when it came from a saved food (it's the recipe's own copy).
+- **"Log a serving" and "Duplicate" save pending edits first**, so they act on what's on screen. For a new recipe, "Log a serving" creates it and logs one serving (a note under the buttons says so). It refuses a recipe with no ingredients ("Add an ingredient before logging a serving."). Closing with × discards unsaved edits, like the food editor.
+- From the Foods tab, "Log a serving" logs to **today** (meal by time of day when meals are on). The editor takes a `logDate` prop; there's no path to open the editor from the Add sheet — tapping a recipe there already logs it to the day being viewed (or ⋯ to pick servings).
+- A logged serving stores the **exact** per-serving calories (e.g. 1205/6), like a food snapshot; display rounds.
+- The **batch** may exceed 10,000 cal; only one serving is limited to 10,000 (it's what gets logged). The editor shows "One serving is over 10,000 calories. Split the batch into more servings." Recipes with no ingredients can be saved (0 cal), to build them up over time.
+- **Duplicate starts fresh**: not a favorite, never used, not archived; notes, label, servings and ingredients are copied.
+- Recipes in the Add sheet share sections with foods; section titles stay "Favorites / Recent / More foods" (and "No saved foods match …"), as in M2.
+
+**Known issues:**
+- Typing very quickly right after tapping "From foods" in the desktop browser pane can land the first keystrokes in the keyboard-proxy input instead of the search box (focus moves a frame later). On iOS the keyboard opens on the proxy and focus moves before typing, so this shouldn't show up, but worth a look on the phone.
+- The "Made a copy" / "Archived" toasts sit over the sheet's lower buttons for 6 s (same toast layer as M2).
+- Archived/restored lists sort "(copy 2)" before "(copy)" (locale comparison of punctuation); cosmetic.
+- The browser pane still logs the M0 service-worker "error when fetching the script" message; unrelated.
+
+**Verified on the PC:** `npm run lint`, `npm test` (134 passing) and `npm run build` pass. Checked with `npm run preview` in the browser pane at 390×844, light and dark:
+- Recipes segment empty state → New recipe "Turkey chili", 6 servings, "1 bowl". From foods → searched "greek" → Greek yogurt × 2.5 (Adds 300). Other → Ground turkey, 4 × 170. Live totals: Whole batch 980, Per serving (1 bowl) 163.
+- Log a serving → "Added Turkey chili · Undo"; Today showed a 163 cal entry. Changed servings to 4 → Save: the list shows 245 cal per bowl, **the logged entry still showed 163**.
+- Today → + Add → Turkey chili (in Recent, with the Recipe tag) = **2 taps**; a 245 cal entry appeared next to the 163 one.
+- Duplicate → editor switched to "Turkey chili (copy)", then "(copy 2)" from the copy. Archive → toast → Undo brought it back; archived again → Archived (1) → open → Restore.
+- Dark mode: editor, ingredient panels, Recipes list, Add sheet with Recipe tags all readable. Search "chili" in Add listed the three recipes.
+- Fixed during the checks: "Log a serving" wrapped onto two lines (buttons now split evenly); a duplicated recipe opened scrolled to the bottom (the editor now starts at the top); a recipe with no ingredients could be logged as 0 cal (now refused with an inline message).
+
+**For the organizer — `CLAUDE.md` code map lines to add:**
+- Recipes (M3): `calories.ts` `ingredientCalories`/`recipeTotal`/`recipePerServing` (exact; round only for display). Repo: recipe CRUD + `archiveRecipe`/`unarchiveRecipe` (never hard-delete), `duplicateRecipe` (+ `copyName`), `logRecipe` → `{entry, previous}` (same `undoLog`), `recipeToLoggable`; `listLoggables`/`logLoggable` cover foods + recipes (`Loggable.kind: 'food' | 'recipe'`), hook `useRecipes`. Ingredients from saved foods snapshot name + calories at add time.
+- Screens (M3): `Foods` (shared `Library` list for Foods | Recipes), `RecipeEditorSheet` (main form + panels: food picker / ingredient; `logDate` prop). Components: `SubPanel` (moved out of `AddSheet`).
+
+**Check on the phone:**
+1. Foods → Recipes → "+": the New recipe sheet opens with the keyboard on Name. Fill name, servings, serving label.
+2. **From foods**: the keyboard opens on the search box; type, tap a food → the number pad opens on Quantity. Add ingredient. Then **Other**: name, quantity, calories → Add ingredient. Totals update as you go, and when you change servings.
+3. Tap an ingredient → change quantity → Done; tap another → Remove.
+4. **Log a serving**: the sheet closes, "Added … · Undo". On Today the entry shows the per-serving calories.
+5. Edit the recipe (e.g. more servings) and Save: the entry on Today keeps its old calories.
+6. Today → **+ Add**: the recipe shows with a green "Recipe" tag; one tap logs it (2 taps total). ⋯ / long-press → ½ serving also works.
+7. Duplicate → the editor shows "… (copy)" at the top. Archive it → Undo; archive again → Archived list → Restore.
+8. Notes field: typing doesn't zoom the page; the sheet stays above the keyboard.
+9. Dark mode: Recipes list, editor, ingredient panels, Recipe tag.

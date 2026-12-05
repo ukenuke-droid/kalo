@@ -303,10 +303,4 @@ describe('Foods tab', () => {
     await waitFor(async () => expect((await getFood(food.id))?.calories).toBe(320));
     expect((await listEntriesForDate(TODAY))[0].caloriesPerUnit).toBe(280);
   });
-
-  it('shows the Recipes placeholder', async () => {
-    await renderApp('#/foods');
-    fireEvent.click(await screen.findByLabelText('Recipes'));
-    expect(screen.getByText('Recipes are on the way')).toBeTruthy();
-  });
 });

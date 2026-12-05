@@ -54,3 +54,30 @@ export function formatQuantity(quantity: number): string {
 export function formatServings(quantity: number): string {
   return `${formatQuantity(quantity)} ${quantity === 1 ? 'serving' : 'servings'}`;
 }
+
+// ---- recipes ----
+
+/** A recipe ingredient for the math: calories per unit × how many units. */
+export interface IngredientLine {
+  calories: number;
+  quantity: number;
+}
+
+/** One ingredient's calories, exact (not rounded): calories × quantity. */
+export function ingredientCalories(line: IngredientLine): number {
+  return line.calories * line.quantity;
+}
+
+/** A recipe's whole batch, exact: Σ(calories × quantity). */
+export function recipeTotal(ingredients: readonly IngredientLine[]): number {
+  return ingredients.reduce((sum, line) => sum + ingredientCalories(line), 0);
+}
+
+/**
+ * Calories in one serving, exact: batch total / servings. This is what a logged serving
+ * snapshots (rounding happens only for display). 0 when servings isn't a positive number.
+ */
+export function recipePerServing(ingredients: readonly IngredientLine[], servings: number): number {
+  if (!Number.isFinite(servings) || servings <= 0) return 0;
+  return recipeTotal(ingredients) / servings;
+}
